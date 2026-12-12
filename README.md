@@ -55,24 +55,25 @@ baseline.
 Pooled validation + test set: 22,602 one-hour windows, 239 Actual LOR (1.06%).
 Recall at model-specific score quantiles; Forecast LOR recall = 0.243.
 All scores computed on the reference NVIDIA L40S (see
-[Reproducibility](#reproducibility-what-to-expect)).
+[Reproducibility](#reproducibility-what-to-expect)). Backbones are grouped by family,
+smallest first within each family.
 
 | Backbone | ROC-AUC | AP | Recall q90 | Recall q95 | Recall q99 |
 |---|---|---|---|---|---|
 | SmolLM2 135M | 0.627 | 0.0136 | 0.113 | 0.029 | 0.000 |
-| Gemma 3 270M | 0.607 | 0.0142 | 0.163 | 0.059 | 0.000 |
 | SmolLM2 360M | 0.574 | 0.0126 | 0.126 | 0.042 | 0.000 |
-| Qwen2.5 0.5B | 0.660 | 0.0182 | 0.226 | 0.075 | 0.013 |
-| Gemma 3 1B (base) | 0.597 | 0.0135 | 0.146 | 0.038 | 0.000 |
-| Qwen2.5 1.5B | 0.671 | 0.0180 | 0.213 | 0.092 | 0.013 |
 | SmolLM 1.7B | 0.641 | 0.0154 | 0.146 | 0.046 | 0.000 |
 | SmolLM2 1.7B | 0.592 | 0.0126 | 0.084 | 0.021 | 0.000 |
+| Gemma 3 270M | 0.607 | 0.0142 | 0.163 | 0.059 | 0.000 |
+| Gemma 3 1B (base) | 0.597 | 0.0135 | 0.146 | 0.038 | 0.000 |
 | Gemma 2 2B IT | 0.622 | 0.0169 | 0.205 | 0.113 | 0.025 |
 | Gemma 2 2B (base) | 0.618 | 0.0152 | 0.192 | 0.042 | 0.000 |
-| **Mistral 7B v0.3** | **0.692** | **0.0347** | **0.289** | **0.222** | **0.088** |
-| Cosmos Reason1 7B | 0.675 | 0.0193 | 0.218 | 0.113 | 0.017 |
+| Qwen2.5 0.5B | 0.660 | 0.0182 | 0.226 | 0.075 | 0.013 |
+| Qwen2.5 1.5B | 0.671 | 0.0180 | 0.213 | 0.092 | 0.013 |
 | Qwen2.5 7B | 0.629 | 0.0153 | 0.180 | 0.054 | 0.004 |
 | Qwen2.5-VL 7B Instruct | 0.617 | 0.0151 | 0.176 | 0.059 | 0.000 |
+| **Mistral 7B v0.3** | **0.692** | **0.0347** | **0.289** | **0.222** | **0.088** |
+| Cosmos Reason1 7B | 0.675 | 0.0193 | 0.218 | 0.113 | 0.017 |
 | Llama 3.1 8B | 0.598 | 0.0142 | 0.172 | 0.042 | 0.000 |
 
 ### Reproducing the results

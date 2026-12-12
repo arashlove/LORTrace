@@ -229,15 +229,31 @@ def test_value_tokens_cover_exactly_the_values():
     value_text = "".join(
         text[a:b] for (a, b), m in zip(offsets, out["value_mask"]) if m
     )
-    expected = []
-    for v in wf:
-        expected.append(" -" + str(int(-v)) if v < 0 else str(int(v)))
+    # Every value includes the space before it: the sign-choice token is " "
+    # (positive) or the merged " -" (negative).
+    expected = [" " + str(int(v)) for v in wf]
     for step in range(3):
         for j in perm:
-            val = format_scaled_value(x[step, j])
-            # The merged " -" token carries the sign, so its space is included.
-            expected.append(" " + val if val.startswith("-") else val)
+            expected.append(" " + format_scaled_value(x[step, j]))
     assert value_text == "".join(expected)
+
+
+def test_sign_choice_token_is_scored_for_every_value():
+    """The token that decides the sign must count for positive and negative values."""
+    s = _serializer()
+    tok = FakeTokenizer()
+    x, wf = _mixed_sign_window()
+    perm = [0, 1, 2]
+    out = s.to_tokens(x, wf, perm, tok)
+    text = s.to_text(x, wf, perm, tok.eos_token)
+    _, offsets = tok._tokenize(text)
+    offsets = [(0, 0)] + offsets  # BOS
+    _, spans = s._text_with_value_spans(x, wf, perm, tok.eos_token)
+    for start, _end, _col in spans:
+        # The token starting at the value's leading space is " " or " -".
+        t = next(i for i, (a, _b) in enumerate(offsets) if a == start)
+        assert text[offsets[t][0]:offsets[t][1]] in (" ", " -")
+        assert out["value_mask"][t] == 1
 
 
 def test_merged_sign_token_is_a_value_token():
@@ -261,11 +277,12 @@ def test_col_ids_attribute_each_value_to_its_feature():
     wf = np.array([7, 0], dtype=np.float32)
     perm = [2, 0, 1]
     out = s.to_tokens(x, wf, perm, tok)
-    # Each value here is 3 chars ("1.0"), so each per-step value gives 3 tokens.
+    # Each value is its leading space plus its characters: " 7" -> 2 tokens,
+    # " 1.0" -> 4 tokens.
     cols = [c for m, c in zip(out["value_mask"], out["col_ids"]) if m]
-    window_level = cols[:2]  # "7", "0"
-    assert window_level == [-1, -1]
-    assert cols[2:] == [f for _ in range(3) for f in perm for _ in range(3)]
+    window_level = cols[:4]  # " 7", " 0"
+    assert window_level == [-1] * 4
+    assert cols[4:] == [f for _ in range(3) for f in perm for _ in range(4)]
 
 
 def test_special_tokens_follow_training_rule():

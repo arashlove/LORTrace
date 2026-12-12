@@ -190,6 +190,12 @@ class Serializer:
         over ``text``; ``feature_idx`` is the per-step feature index, or -1 for
         window-level values. This is the single source of the serialized text
         for both training (:meth:`to_text`) and scoring (:meth:`to_tokens`).
+
+        Each span starts at the space before the value (the last character of
+        ``" name is "``). Tokenizers fold that space into the token that chooses
+        the sign: ``" "`` before a positive value, ``" -"`` before a negative
+        one (``"▁"`` / ``"▁-"`` in SentencePiece). Including it means the sign
+        choice is scored for every value, not only for negative ones.
         """
         segments = self._segments(x_window, window_row, perm)
         n_window_level = len(self.window_features)
@@ -206,7 +212,8 @@ class Serializer:
                 feature_idx = -1
             else:
                 feature_idx = int(perm[(seg_idx - n_window_level) % len(perm)])
-            spans.append((pos, pos + len(value), feature_idx))
+            # prefix is " {name} is ", so text[pos - 1] is the space before the value.
+            spans.append((pos - 1, pos + len(value), feature_idx))
             parts.append(value + " ")
             pos += len(value) + 1
         parts.append(eos_token)
@@ -239,8 +246,9 @@ class Serializer:
         special-token rule as training (see :func:`training_add_special_tokens`),
         so scored token ids are identical to the ids the model was fine-tuned on.
         Value tokens are then located by character offsets: a token is a value
-        token if it overlaps a value's characters. A merged sign token such as
-        ``" -"`` therefore counts as part of the value.
+        token if it overlaps a value's span, which starts at the space before the
+        value. The sign-choice token (``" "`` for positive, ``" -"`` for negative)
+        is therefore scored for every value, whatever its sign.
 
         Returns a dict with:
             input_ids:   list[int]
@@ -284,8 +292,11 @@ class Serializer:
 # Bumped whenever the scored token sequence changes, so stale score checkpoints
 # are never resumed or mixed with new ones.
 #   1: value/prefix/separator pieces tokenized separately (did not match training).
-#   2: whole training string tokenized once; values located by character offsets.
-SERIALIZATION_VERSION = 2
+#   2: whole training string tokenized once; values located by character offsets
+#      (sign-choice token scored for negative values only).
+#   3: value spans include the preceding space, so the sign-choice token is
+#      scored for positive and negative values alike.
+SERIALIZATION_VERSION = 3
 
 
 def training_add_special_tokens(tokenizer, text: str) -> bool:

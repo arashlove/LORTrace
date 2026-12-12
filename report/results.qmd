@@ -58,7 +58,8 @@ contract: train-only scaling, \(W{=}H{=}12\) windows, unsupervised LoRA
 fine-tuning, value-token negative log-likelihood (NLL) scoring, Actual
 Lack-of-Reserve (LOR) as ground truth, and AEMO Forecast LOR as a threshold-free
 institutional baseline. Everything below is computed from `results/<model>/`
-(override with `RESULTS_DIR`); models are ordered by nominal size.
+(override with `RESULTS_DIR`); models are grouped and coloured by family, smallest
+first within each family.
 
 ```{python}
 print(
@@ -85,7 +86,7 @@ show(R.table_ranking(MODELS))
 
 ```{python}
 #| label: fig-roc-auc
-#| fig-cap: "ROC-AUC of value-token NLL scores against Actual LOR. The dotted line marks chance (0.5)."
+#| fig-cap: "ROC-AUC of value-token NLL scores against Actual LOR, coloured by model family. The dashed line marks chance (0.5)."
 display(R.fig_roc_auc(MODELS))
 ```
 
@@ -113,7 +114,7 @@ show(R.table_precision_f1(MODELS), 4)
 
 ```{python}
 #| label: fig-precision-recall-q90
-#| fig-cap: "Precision vs recall at q90. The dashed line is Forecast LOR recall."
+#| fig-cap: "Precision vs recall at q90; marker size is nominal model size. The dashed line is Forecast LOR recall."
 display(R.fig_precision_recall_q90(MODELS))
 ```
 
@@ -131,7 +132,7 @@ show(R.table_severity(MODELS))
 
 ```{python}
 #| label: fig-severity-q90
-#| fig-cap: "Per-severity Actual LOR recall at q90. Dashed lines mark Forecast LOR recall for each severity."
+#| fig-cap: "Per-severity Actual LOR recall at q90. The hatched bar is Forecast LOR recall for each severity."
 display(R.fig_severity_q90(MODELS))
 ```
 
