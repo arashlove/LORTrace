@@ -4,20 +4,59 @@ from __future__ import annotations
 
 import numpy as np
 
-from lortrace.benchmark.serialization import Serializer, format_scaled_value, resolve_text_tokenizer
+from lortrace.benchmark.serialization import (
+    Serializer,
+    format_scaled_value,
+    resolve_text_tokenizer,
+    training_add_special_tokens,
+)
 
 
 class FakeTokenizer:
-    """Minimal char-level tokenizer sufficient for masking tests."""
+    """Char-level fast-tokenizer stand-in with offsets.
 
+    Like byte-level BPE tokenizers (GPT-2 / Llama 3 / Qwen), it merges a space
+    followed by a minus sign into one token (``" -"``), so tokenizing a value on
+    its own gives different ids than tokenizing it inside the full text.
+    Whitespace otherwise becomes its own token; ``<eos>`` is one special token.
+    """
+
+    bos_token = "<bos>"
     bos_token_id = 1
     eos_token_id = 2
     pad_token_id = 0
     eos_token = "<eos>"
+    chat_template = None
+    MERGED_MINUS_ID = 3
+
+    def _tokenize(self, text):
+        ids, offsets, i = [], [], 0
+        while i < len(text):
+            if text.startswith(self.eos_token, i):
+                ids.append(self.eos_token_id)
+                offsets.append((i, i + len(self.eos_token)))
+                i += len(self.eos_token)
+            elif text.startswith(" -", i):
+                ids.append(self.MERGED_MINUS_ID)
+                offsets.append((i, i + 2))
+                i += 2
+            else:
+                ids.append(ord(text[i]) % 90 + 10)
+                offsets.append((i, i + 1))
+                i += 1
+        return ids, offsets
+
+    def __call__(self, text, add_special_tokens=True, return_offsets_mapping=False):
+        ids, offsets = self._tokenize(text)
+        if add_special_tokens:
+            ids, offsets = [self.bos_token_id] + ids, [(0, 0)] + offsets
+        out = {"input_ids": ids}
+        if return_offsets_mapping:
+            out["offset_mapping"] = offsets
+        return out
 
     def encode(self, text, add_special_tokens=False):
-        ids = [ord(c) % 90 + 10 for c in text if not c.isspace()]
-        return ids or [9]
+        return self(text, add_special_tokens=add_special_tokens)["input_ids"]
 
 
 class FakeVLProcessor:
@@ -159,3 +198,84 @@ def test_col_ids_follow_permutation():
     # feature index perm[0] == 2.
     step_feature_cols = [c for c in out["col_ids"] if c in (0, 1, 2)]
     assert step_feature_cols[0] == 2
+
+
+def _mixed_sign_window():
+    x = np.array([[-0.1, 1.2, 0.0], [0.3, -2.4, 5.0], [-1.0, 0.5, -0.7]], dtype=np.float32)
+    wf = np.array([14, 1], dtype=np.float32)
+    return x, wf
+
+
+def test_scoring_tokens_match_training_tokens():
+    """Scored ids must be exactly the ids the SFT trainer produced from to_text."""
+    s = _serializer()
+    tok = FakeTokenizer()
+    x, wf = _mixed_sign_window()
+    perm = [2, 0, 1]
+    text = s.to_text(x, wf, perm, tok.eos_token)
+    trained = tok(text, add_special_tokens=training_add_special_tokens(tok, text))["input_ids"]
+    assert s.to_tokens(x, wf, perm, tok)["input_ids"] == trained
+
+
+def test_value_tokens_cover_exactly_the_values():
+    s = _serializer()
+    tok = FakeTokenizer()
+    x, wf = _mixed_sign_window()
+    perm = [0, 1, 2]
+    out = s.to_tokens(x, wf, perm, tok)
+    text = s.to_text(x, wf, perm, tok.eos_token)
+    ids, offsets = tok._tokenize(text)
+    offsets = [(0, 0)] + offsets  # BOS
+    value_text = "".join(
+        text[a:b] for (a, b), m in zip(offsets, out["value_mask"]) if m
+    )
+    expected = []
+    for v in wf:
+        expected.append(" -" + str(int(-v)) if v < 0 else str(int(v)))
+    for step in range(3):
+        for j in perm:
+            val = format_scaled_value(x[step, j])
+            # The merged " -" token carries the sign, so its space is included.
+            expected.append(" " + val if val.startswith("-") else val)
+    assert value_text == "".join(expected)
+
+
+def test_merged_sign_token_is_a_value_token():
+    s = _serializer()
+    tok = FakeTokenizer()
+    x, wf = _mixed_sign_window()
+    out = s.to_tokens(x, wf, [0, 1, 2], tok)
+    n_negative = int((np.round(x, 1) < 0).sum())
+    sign_tokens = [
+        (m, c) for t, m, c in zip(out["input_ids"], out["value_mask"], out["col_ids"])
+        if t == FakeTokenizer.MERGED_MINUS_ID
+    ]
+    assert len(sign_tokens) == n_negative
+    assert all(m == 1 and c in (0, 1, 2) for m, c in sign_tokens)
+
+
+def test_col_ids_attribute_each_value_to_its_feature():
+    s = _serializer()
+    tok = FakeTokenizer()
+    x = np.array([[1.0, 2.0, 3.0]] * 3, dtype=np.float32)
+    wf = np.array([7, 0], dtype=np.float32)
+    perm = [2, 0, 1]
+    out = s.to_tokens(x, wf, perm, tok)
+    # Each value here is 3 chars ("1.0"), so each per-step value gives 3 tokens.
+    cols = [c for m, c in zip(out["value_mask"], out["col_ids"]) if m]
+    window_level = cols[:2]  # "7", "0"
+    assert window_level == [-1, -1]
+    assert cols[2:] == [f for _ in range(3) for f in perm for _ in range(3)]
+
+
+def test_special_tokens_follow_training_rule():
+    tok = FakeTokenizer()
+    assert training_add_special_tokens(tok, "hour is 1") is True
+    assert training_add_special_tokens(tok, "<bos> hour is 1") is False
+    tok.chat_template = "{{ '<bos>' }}{% for m in messages %}{{ m }}{% endfor %}"
+    assert training_add_special_tokens(tok, "hour is 1") is False
+
+    s = _serializer()
+    x, wf = _mixed_sign_window()
+    out = s.to_tokens(x, wf, [0, 1, 2], tok)
+    assert out["input_ids"][0] != tok.bos_token_id

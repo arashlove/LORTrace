@@ -16,7 +16,9 @@ Two representations are produced from the same scheme:
   ``SFTTrainer`` (loss over the whole sequence).
 * :meth:`Serializer.to_tokens` - token ids plus a boolean value-mask used for
   scoring, so negative log-likelihood is summed over *feature-value* tokens
-  only (never the column names, schema, or separators).
+  only (never the column names, schema, or separators). It tokenizes the same
+  string as :meth:`Serializer.to_text` in one call, so scoring sees exactly the
+  token ids the model was trained on.
 
 Feature order is permuted *within* each timestep to discourage the model from
 relying on position (as in AnoLLM-style tabular serialization). The chronological order of timesteps is
@@ -175,6 +177,41 @@ class Serializer:
                 segments.append((f" {name} is ", format_scaled_value(x_window[step, j])))
         return segments
 
+    def _text_with_value_spans(
+        self,
+        x_window: np.ndarray,
+        window_row: np.ndarray,
+        perm: Sequence[int],
+        eos_token: str,
+    ) -> tuple[str, list[tuple[int, int, int]]]:
+        """Build the serialized string and the character span of every value.
+
+        Returns ``(text, spans)`` where each span is ``(start, end, feature_idx)``
+        over ``text``; ``feature_idx`` is the per-step feature index, or -1 for
+        window-level values. This is the single source of the serialized text
+        for both training (:meth:`to_text`) and scoring (:meth:`to_tokens`).
+        """
+        segments = self._segments(x_window, window_row, perm)
+        n_window_level = len(self.window_features)
+        parts: list[str] = [self.schema_text()]
+        pos = len(parts[0])
+        spans: list[tuple[int, int, int]] = []
+        for seg_idx, (prefix, value) in enumerate(segments):
+            if seg_idx > 0:
+                parts.append(",")
+                pos += 1
+            parts.append(prefix)
+            pos += len(prefix)
+            if seg_idx < n_window_level or not perm:
+                feature_idx = -1
+            else:
+                feature_idx = int(perm[(seg_idx - n_window_level) % len(perm)])
+            spans.append((pos, pos + len(value), feature_idx))
+            parts.append(value + " ")
+            pos += len(value) + 1
+        parts.append(eos_token)
+        return "".join(parts), spans
+
     def to_text(
         self,
         x_window: np.ndarray,
@@ -182,11 +219,12 @@ class Serializer:
         perm: Sequence[int],
         eos_token: str,
     ) -> str:
-        """Serialize a window to a training string terminated by ``eos_token``."""
-        schema = self.schema_text()
-        segments = self._segments(x_window, window_row, perm)
-        body = ",".join(f"{prefix}{value} " for prefix, value in segments)
-        return schema + body + eos_token
+        """Serialize a window to a training string terminated by ``eos_token``.
+
+        Format: ``schema + " name is value , name is value ... " + eos_token``.
+        """
+        text, _ = self._text_with_value_spans(x_window, window_row, perm, eos_token)
+        return text
 
     def to_tokens(
         self,
@@ -195,68 +233,75 @@ class Serializer:
         perm: Sequence[int],
         tokenizer,
     ) -> dict[str, list[int]]:
-        """Serialize a window to token ids with a per-token value mask.
+        """Tokenize a window exactly as training does, with a per-token value mask.
+
+        The whole :meth:`to_text` string is tokenized in one call with the same
+        special-token rule as training (see :func:`training_add_special_tokens`),
+        so scored token ids are identical to the ids the model was fine-tuned on.
+        Value tokens are then located by character offsets: a token is a value
+        token if it overlaps a value's characters. A merged sign token such as
+        ``" -"`` therefore counts as part of the value.
 
         Returns a dict with:
             input_ids:   list[int]
-            value_mask:  list[int]  (1 where the token is part of a feature value)
+            value_mask:  list[int]  (1 where the token overlaps a feature value)
             col_ids:     list[int]  (per-step feature index for value tokens, else -1;
                                      window-level values use -1)
-        The value mask/col ids allow value-only and per-feature NLL aggregation.
-        Schema tokens (if any) are always masked out of the NLL.
+        Schema, names, separators and special tokens are never value tokens.
         """
         tokenizer = resolve_text_tokenizer(tokenizer)
-        segments = self._segments(x_window, window_row, perm)
-        bos_id = tokenizer.bos_token_id
-        eos_id = tokenizer.eos_token_id
-        comma_ids = tokenizer.encode(",", add_special_tokens=False)
+        eos_token = getattr(tokenizer, "eos_token", None) or ""
+        text, spans = self._text_with_value_spans(x_window, window_row, perm, eos_token)
+        try:
+            enc = tokenizer(
+                text,
+                add_special_tokens=training_add_special_tokens(tokenizer, text),
+                return_offsets_mapping=True,
+            )
+        except NotImplementedError as exc:  # slow (Python) tokenizers have no offsets
+            raise TypeError(
+                "Scoring needs a fast tokenizer (return_offsets_mapping); "
+                f"got {type(tokenizer).__name__}."
+            ) from exc
+        input_ids = list(enc["input_ids"])
+        offsets = enc["offset_mapping"]
 
-        input_ids: list[int] = []
-        value_mask: list[int] = []
-        col_ids: list[int] = []
-
-        if bos_id is not None:
-            input_ids.append(bos_id)
-            value_mask.append(0)
-            col_ids.append(-1)
-
-        schema = self.schema_text()
-        if schema:
-            schema_ids = tokenizer.encode(schema, add_special_tokens=False)
-            input_ids.extend(schema_ids)
-            value_mask.extend([0] * len(schema_ids))
-            col_ids.extend([-1] * len(schema_ids))
-
-        n_window_level = len(self.window_features)
-        # Reconstruct which per-step feature each value segment belongs to so we
-        # can attribute NLL. Segments after the window-level block cycle through
-        # ``perm`` for each step.
-        n_segments = len(segments)
-        for seg_idx, (prefix, value) in enumerate(segments):
-            prefix_ids = tokenizer.encode(prefix, add_special_tokens=False)
-            value_ids = tokenizer.encode(value, add_special_tokens=False)
-
-            input_ids.extend(prefix_ids)
-            value_mask.extend([0] * len(prefix_ids))
-            col_ids.extend([-1] * len(prefix_ids))
-
-            if seg_idx < n_window_level or not perm:
-                feature_idx = -1
-            else:
-                within = seg_idx - n_window_level
-                feature_idx = int(perm[within % len(perm)])
-
-            input_ids.extend(value_ids)
-            value_mask.extend([1] * len(value_ids))
-            col_ids.extend([feature_idx] * len(value_ids))
-
-            is_last = seg_idx == n_segments - 1
-            sep_ids = [eos_id] if is_last and eos_id is not None else comma_ids
-            input_ids.extend(sep_ids)
-            value_mask.extend([0] * len(sep_ids))
-            col_ids.extend([-1] * len(sep_ids))
-
+        value_mask = [0] * len(input_ids)
+        col_ids = [-1] * len(input_ids)
+        span_idx = 0
+        for t, (start, end) in enumerate(offsets):
+            if end <= start:  # special / zero-width tokens
+                continue
+            # Spans and offsets are both increasing; skip spans ending before this token.
+            while span_idx < len(spans) and spans[span_idx][1] <= start:
+                span_idx += 1
+            if span_idx < len(spans) and spans[span_idx][0] < end:
+                value_mask[t] = 1
+                col_ids[t] = spans[span_idx][2]
         return {"input_ids": input_ids, "value_mask": value_mask, "col_ids": col_ids}
+
+
+# Bumped whenever the scored token sequence changes, so stale score checkpoints
+# are never resumed or mixed with new ones.
+#   1: value/prefix/separator pieces tokenized separately (did not match training).
+#   2: whole training string tokenized once; values located by character offsets.
+SERIALIZATION_VERSION = 2
+
+
+def training_add_special_tokens(tokenizer, text: str) -> bool:
+    """Return the ``add_special_tokens`` value the SFT trainer used for ``text``.
+
+    Mirrors Unsloth's ``SFTTrainer._prepare_dataset`` (Unsloth 2026.11.4): special
+    tokens are added unless the text already starts with the BOS token, or the
+    BOS token appears in the tokenizer's chat template (double-BOS guard).
+    """
+    bos = getattr(tokenizer, "bos_token", None)
+    if bos is None:
+        return True
+    template = getattr(tokenizer, "chat_template", None) or ""
+    if not isinstance(template, str):
+        template = str(template)
+    return not (text.startswith(bos) or bos in template)
 
 
 def serializer_from_manifest(manifest: dict) -> Serializer:

@@ -19,7 +19,11 @@ import numpy as np
 from . import config as cfg_mod
 from .config import Config
 from .preprocessing import EVAL_SPLIT, load_manifest, load_split
-from .serialization import resolve_text_tokenizer, serializer_from_manifest
+from .serialization import (
+    SERIALIZATION_VERSION,
+    resolve_text_tokenizer,
+    serializer_from_manifest,
+)
 from .training import adapter_path
 
 
@@ -107,7 +111,17 @@ def run_scoring(cfg: Config, split: str, force: bool = False) -> Path:
 
     if out_path.is_file() and not force:
         with np.load(out_path, allow_pickle=False) as prev:
-            if len(prev["scores"]) == n:
+            prev_version = (
+                int(prev["serialization_version"][0])
+                if "serialization_version" in prev.files
+                else 1
+            )
+            if prev_version != SERIALIZATION_VERSION:
+                print(
+                    f"Ignoring {out_path}: scored with serialization version "
+                    f"{prev_version}, current is {SERIALIZATION_VERSION}. Rescoring from scratch."
+                )
+            elif len(prev["scores"]) == n:
                 scores = prev["scores"].astype(np.float64)
                 if feature_wise and "feature_scores" in prev.files:
                     feat_scores = prev["feature_scores"].astype(np.float64)
@@ -210,6 +224,7 @@ def _save_scores(path: Path, scores, feat_scores, data) -> None:
         "forecast_sev": data["forecast_sev"],
         "has_label": data["has_label"],
         "rrp_last": data["rrp_last"],
+        "serialization_version": np.array([SERIALIZATION_VERSION], dtype=np.int64),
     }
     if feat_scores is not None:
         payload["feature_scores"] = feat_scores
