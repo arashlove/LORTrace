@@ -1,7 +1,7 @@
 # Running LORTrace on RunPod
 
 Step-by-step guide to reproducing the results on a rented RunPod GPU: download the
-released data and LoRA adapters from Hugging Face, rescore all fifteen backbones, and
+released LoRA adapters from Hugging Face, rescore all fifteen backbones, and
 build the metrics and figures. Every command is run in the pod's terminal.
 
 This uses `--mode rescore`: the released adapters are used as-is, so **no training
@@ -10,7 +10,7 @@ reproduces, and takes far longer.)
 
 | `--mode` | What it does | Needs |
 |---|---|---|
-| `evaluate` | Metrics + plots from the released scores in `results/` | CPU only |
+| `evaluate` | Metrics from the released scores in `results/` | CPU only |
 | `rescore` | Score with the released adapters, then evaluate | GPU, data + adapters |
 | `retrain` | Train new adapters, then score and evaluate | GPU, data |
 
@@ -96,7 +96,7 @@ uv run python -c "import torch; print(torch.__version__, torch.cuda.is_available
 
 Expected: `2.8.0+cu128 True NVIDIA A100 80GB PCIe` (or your GPU's name).
 
-## 5. Download the data and adapters from Hugging Face
+## 5. Download the adapters from Hugging Face
 
 ```bash
 uv run python scripts/download_assets.py
@@ -104,13 +104,11 @@ uv run python scripts/download_assets.py
 
 | Asset | Hugging Face repo | Saved to |
 |---|---|---|
-| Data: 3 `.csv.gz` files, ~80 MB (sha256-verified) | [`arashlove/aemo-nem-lor`](https://huggingface.co/datasets/arashlove/aemo-nem-lor) | `data/raw/` |
 | LoRA adapters for all 15 backbones, ~1.6 GB | [`arashlove/lortrace-adapters`](https://huggingface.co/arashlove/lortrace-adapters) | `weights/<model>/adapter/` |
 
 Verify:
 
 ```bash
-ls -lh data/raw/*.csv.gz                              # 3 files
 ls weights/*/adapter/adapter_config.json | wc -l      # 15
 ```
 
@@ -138,7 +136,7 @@ uv run python scripts/reproduce.py --mode rescore --models gemma-3-270m
 ```
 
 This runs preprocess → score → evaluate and should end with `gemma-3-270m  ok`.
-Compare with the released reference metrics (ROC-AUC ≈ 0.607, AP ≈ 0.0142):
+Compare with the released reference metrics (ROC-AUC ≈ 0.686, AP ≈ 0.067):
 
 ```bash
 grep -E '"roc_auc"|"average_precision"' \
@@ -172,18 +170,17 @@ nvidia-smi                                     # GPU should be busy
 If the run stops for any reason, run the same command again: scoring checkpoints
 every 512 windows and resumes (`--force` restarts from scratch).
 
-When it finishes, a summary lists every backbone as `ok`. Per-model metrics and
-plots are in `outputs/rescore/<model>/evaluation/`.
+When it finishes, a summary lists every backbone as `ok`. Per-model metrics are
+in `outputs/rescore/<model>/evaluation/`; the figures and tables are in `outputs/figures_rescore/`.
 
-## 8. (Optional) Summary figures and tables
+## 8. Compare with the released results
+
+The run ends by writing the summary figures (PNG + PDF) and tables (CSV) to
+`outputs/figures_rescore/`. To compare your scores with the released ones:
 
 ```bash
-uv run python scripts/make_figures.py --results outputs/rescore --out outputs/figures_rescore
+uv run python scripts/compare_results.py
 ```
-
-Writes the summary figures (PNG + PDF) and tables (CSV) to `outputs/figures_rescore/`
-(CPU only, about a minute). Alternatively, copy `outputs/rescore/` to your own
-machine and run it there.
 
 ## 9. Copy the results off the pod
 

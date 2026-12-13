@@ -1,7 +1,7 @@
-"""Maintainer helper: publish data/raw/ and weights/ to the Hugging Face Hub.
+"""Maintainer helper: publish data/ and weights/ to the Hugging Face Hub.
 
 Run once (after `hf auth login`) to create the dataset and model repos named
-in configs/assets.yaml. data/raw/README.md and weights/README.md become the
+in configs/assets.yaml. data/README.md and weights/README.md become the
 dataset and model cards.
 
 Example:
@@ -42,7 +42,7 @@ def main() -> None:
             folder_path=folder,
             commit_message=f"Upload {key} for the AEMO LLM stress benchmark",
         )
-    print("Done. Pin `revision` in configs/assets.yaml to the resulting commit hashes.")
+    print("Done. Pin weights.revision in configs/assets.yaml to the resulting commit hash.")
 
 
 if __name__ == "__main__":

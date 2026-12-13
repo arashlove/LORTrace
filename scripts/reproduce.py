@@ -3,13 +3,16 @@
 Three levels, from cheapest to most expensive:
 
   evaluate  (CPU, minutes)  Re-run the evaluation on the released anomaly
-                            scores in results/<model>/ -> metrics + plots.
+                            scores in results/<model>/ and check that the
+                            metrics match the released ones.
   rescore   (GPU, hours)    Score val+test windows with the released LoRA
                             adapters in weights/<model>/, then evaluate.
   retrain   (GPU, longest)  Fine-tune each backbone from scratch on the
                             training windows, then score and evaluate.
 
-Every run writes the exact config it used to outputs/<mode>/<model>/config.yaml.
+Every run writes the exact config it used to outputs/<mode>/<model>/config.yaml,
+and ends by building the paper figures and tables in outputs/figures/ (evaluate)
+or outputs/figures_<mode>/.
 
 Examples:
     uv run python scripts/reproduce.py --mode evaluate
@@ -22,6 +25,8 @@ from __future__ import annotations
 
 import argparse
 import copy
+import json
+import math
 import subprocess
 import sys
 import time
@@ -100,6 +105,17 @@ def require(path: Path, hint: str) -> str | None:
     return None if path.exists() else f"missing {path.relative_to(ROOT)} ({hint})"
 
 
+def same_values(a, b) -> bool:
+    """Equal JSON values, allowing for rounding in the last digits."""
+    if isinstance(a, dict) and isinstance(b, dict):
+        return a.keys() == b.keys() and all(same_values(a[k], b[k]) for k in a)
+    if isinstance(a, list) and isinstance(b, list):
+        return len(a) == len(b) and all(map(same_values, a, b))
+    if isinstance(a, float) and isinstance(b, float):
+        return math.isclose(a, b, rel_tol=1e-9, abs_tol=1e-12) or (math.isnan(a) and math.isnan(b))
+    return a == b
+
+
 def process_model(model: str, mode: str, force: bool) -> str:
     config = write_run_config(model, mode)
     cfg_arg = ["--config", str(config)]
@@ -109,15 +125,12 @@ def process_model(model: str, mode: str, force: bool) -> str:
         if err:
             return err
     else:
-        err = require(ROOT / "data" / "raw", "run scripts/download_assets.py --data")
-        if err:
-            return err
         if not processed_ready() and not run("preprocess", "preprocess.py", cfg_arg):
             return "preprocess failed"
         if mode == "rescore":
             err = require(
                 ROOT / "weights" / model / "adapter" / "adapter_config.json",
-                "run scripts/download_assets.py --weights",
+                "run scripts/download_assets.py",
             )
             if err:
                 return err
@@ -129,6 +142,12 @@ def process_model(model: str, mode: str, force: bool) -> str:
 
     if not run("evaluate", "evaluate.py", cfg_arg):
         return "evaluation failed"
+    if mode == "evaluate":
+        for name in ("metrics_actual_lor.json", "metrics_forecast_lor.json"):
+            new = json.loads((ROOT / "outputs" / mode / model / "evaluation" / name).read_text(encoding="utf-8"))
+            released = json.loads((ROOT / "results" / model / name).read_text(encoding="utf-8"))
+            if not same_values(new, released):
+                return f"{name} differs from results/{model}/"
     return "ok"
 
 
@@ -166,7 +185,14 @@ def main() -> None:
     for model in chosen:
         print(f"  {model:<20} {results.get(model, 'not run')}")
     print(f"Outputs: outputs/{args.mode}/<model>/evaluation/")
-    sys.exit(0 if all(results.get(m) == "ok" for m in chosen) else 1)
+    ok = all(results.get(m) == "ok" for m in chosen)
+    if ok:
+        source, figures = (("results", "outputs/figures") if args.mode == "evaluate"
+                           else (f"outputs/{args.mode}", f"outputs/figures_{args.mode}"))
+        if args.mode == "evaluate":
+            print("Metrics match the released ones in results/.")
+        ok = run("figures", "make_figures.py", ["--results", source, "--out", figures])
+    sys.exit(0 if ok else 1)
 
 
 if __name__ == "__main__":

@@ -10,20 +10,28 @@ Market (NEM) from AEMO five-minute dispatch data.
 | Asset | Where |
 |---|---|
 | Code, configs, reference scores and metrics | this repository |
-| Data: AEMO NSW1 series + NEM LOR labels (~80 MB) | [`arashlove/aemo-nem-lor`](https://huggingface.co/datasets/arashlove/aemo-nem-lor) (Hugging Face dataset) |
-| LoRA adapters for all 15 backbones (~1.6 GB) | [`arashlove/lortrace-adapters`](https://huggingface.co/arashlove/lortrace-adapters) (Hugging Face model) |
+| Raw data and LOR labels (~55 MB) | this repository, [`data/`](data/README.md) |
+| LoRA adapters for all 15 backbones (~1.6 GB) | [`arashlove/lortrace-adapters`](https://huggingface.co/arashlove/lortrace-adapters) (Hugging Face) |
 
-Repo ids and pinned revisions live in [`configs/assets.yaml`](configs/assets.yaml);
-[`scripts/download_assets.py`](scripts/download_assets.py) fetches and verifies them.
+## Quick start
+
+Rebuild every metric, figure and table in the paper from a fresh clone. No GPU and no
+downloads beyond the Python packages; it takes a few minutes.
+
+```bash
+git clone https://github.com/arashlove/LORTrace.git
+cd LORTrace
+uv sync
+uv run python scripts/reproduce.py
+```
+
+The figures and tables are written to `outputs/figures/`.
 
 ## Installation
 
 Requires [uv](https://docs.astral.sh/uv/) and Python 3.10 (uv installs it if needed).
 
 ```bash
-git clone https://github.com/arashlove/LORTrace.git
-cd LORTrace
-
 uv sync                 # CPU-only: preprocessing, evaluation, figures, tests
 uv sync --extra gpu     # + PyTorch (CUDA 12.8), Unsloth, Transformers, TRL, PEFT
 ```
@@ -52,29 +60,35 @@ baseline.
 
 ### Main results
 
-Pooled validation + test set: 22,602 one-hour windows, 239 Actual LOR (1.06%).
-Recall at model-specific score quantiles; Forecast LOR recall = 0.243.
-All scores computed on the reference NVIDIA L40S (see
-[Reproducibility](#reproducibility-what-to-expect)). Backbones are grouped by family,
-smallest first within each family.
+Pooled validation + test set: 22,602 one-hour windows, 255 Actual LOR (1.13%: 205 LOR1,
+50 LOR2). Recall is at model-specific score quantiles; the best value in each column is
+bold. Backbones are grouped by family, smallest first. All scores were computed on an
+NVIDIA L40S (see [Reproducibility](#reproducibility-what-to-expect)).
 
 | Backbone | ROC-AUC | AP | Recall q90 | Recall q95 | Recall q99 |
 |---|---|---|---|---|---|
-| SmolLM2 135M | 0.627 | 0.0136 | 0.113 | 0.029 | 0.000 |
-| SmolLM2 360M | 0.574 | 0.0126 | 0.126 | 0.042 | 0.000 |
-| SmolLM 1.7B | 0.641 | 0.0154 | 0.146 | 0.046 | 0.000 |
-| SmolLM2 1.7B | 0.592 | 0.0126 | 0.084 | 0.021 | 0.000 |
-| Gemma 3 270M | 0.607 | 0.0142 | 0.163 | 0.059 | 0.000 |
-| Gemma 3 1B (base) | 0.597 | 0.0135 | 0.146 | 0.038 | 0.000 |
-| Gemma 2 2B IT | 0.622 | 0.0169 | 0.205 | 0.113 | 0.025 |
-| Gemma 2 2B (base) | 0.618 | 0.0152 | 0.192 | 0.042 | 0.000 |
-| Qwen2.5 0.5B | 0.660 | 0.0182 | 0.226 | 0.075 | 0.013 |
-| Qwen2.5 1.5B | 0.671 | 0.0180 | 0.213 | 0.092 | 0.013 |
-| Qwen2.5 7B | 0.629 | 0.0153 | 0.180 | 0.054 | 0.004 |
-| Qwen2.5-VL 7B Instruct | 0.617 | 0.0151 | 0.176 | 0.059 | 0.000 |
-| **Mistral 7B v0.3** | **0.692** | **0.0347** | **0.289** | **0.222** | **0.088** |
-| Cosmos Reason1 7B | 0.675 | 0.0193 | 0.218 | 0.113 | 0.017 |
-| Llama 3.1 8B | 0.598 | 0.0142 | 0.172 | 0.042 | 0.000 |
+| SmolLM2 135M | 0.690 | 0.079 | 0.282 | 0.231 | **0.157** |
+| SmolLM2 360M | **0.696** | **0.080** | **0.286** | **0.235** | 0.153 |
+| SmolLM 1.7B | 0.689 | 0.063 | 0.267 | 0.204 | 0.090 |
+| SmolLM2 1.7B | 0.680 | 0.063 | 0.267 | 0.216 | 0.129 |
+| Gemma 3 270M | 0.686 | 0.067 | 0.263 | 0.216 | 0.125 |
+| Gemma 3 1B (base) | 0.686 | 0.063 | 0.278 | 0.227 | 0.125 |
+| Gemma 2 2B IT | 0.673 | 0.055 | 0.255 | 0.204 | 0.114 |
+| Gemma 2 2B (base) | 0.669 | 0.053 | 0.255 | 0.208 | 0.114 |
+| Qwen2.5 0.5B | 0.685 | 0.061 | 0.263 | 0.212 | 0.118 |
+| Qwen2.5 1.5B | 0.682 | 0.057 | 0.267 | 0.204 | 0.118 |
+| Qwen2.5 7B | 0.671 | 0.049 | 0.259 | 0.196 | 0.098 |
+| Qwen2.5-VL 7B Instruct | 0.670 | 0.055 | 0.247 | 0.196 | 0.110 |
+| Mistral 7B v0.3 | 0.673 | 0.049 | 0.259 | 0.204 | 0.106 |
+| Cosmos Reason1 7B | 0.672 | 0.054 | 0.251 | 0.204 | 0.118 |
+| Llama 3.1 8B | 0.670 | 0.050 | 0.263 | 0.204 | 0.102 |
+
+For reference, AEMO's own forecast (published at least 60 minutes ahead) covers 162 of
+the 255 Actual LOR windows: recall 0.635, precision 0.413, from 392 flagged windows. It is
+a different task: AEMO predicts ahead using its reserve projections, while the models score
+how unusual the recorded hour is and never see LOR labels.
+[`docs/lor_labels.md`](docs/lor_labels.md) gives the AEMO documents behind this baseline
+and how the labels were checked.
 
 ### Reproducing the results
 
@@ -88,16 +102,9 @@ three levels of cost. Each run saves the exact config it used to
 uv run python scripts/reproduce.py --mode evaluate
 ```
 
-Recomputes every metric and per-model plot from `results/<model>/val_test_scores.npz`
-into `outputs/evaluate/<model>/evaluation/`.
-
-Build the summary figures (PNG + PDF) and tables (CSV) across all backbones,
-also on CPU in about a minute:
-
-```bash
-uv run python scripts/make_figures.py                          # from results/ -> outputs/figures/
-uv run python scripts/make_figures.py --results outputs/rescore --out outputs/figures_rescore
-```
+Recomputes every metric from `results/<model>/val_test_scores.npz`, checks that it
+matches the released metrics in `results/`, and builds the figures (PNG + PDF) and tables
+(CSV) in `outputs/figures/`:
 
 | Output | Content |
 |---|---|
@@ -116,14 +123,18 @@ An optional HTML report with the same figures is in
 
 ```bash
 uv sync --extra gpu
-uv run python scripts/download_assets.py            # data + adapters from the Hugging Face Hub
+uv run python scripts/download_assets.py            # adapters from the Hugging Face Hub
 uv run python scripts/reproduce.py --mode rescore   # all 15 backbones, smallest first
 uv run python scripts/reproduce.py --mode rescore --models gemma-3-270m   # or a subset
 ```
 
 The base checkpoints (`unsloth/*`) are downloaded from the Hub on first use.
 Scoring checkpoints every 512 windows; re-running resumes an interrupted run
-(`--force` restarts).
+(`--force` restarts). Compare your scores with the released ones:
+
+```bash
+uv run python scripts/compare_results.py            # results/ vs outputs/rescore/
+```
 
 #### Reproducibility: what to expect
 
@@ -132,7 +143,7 @@ on Linux (CUDA 12.8, PyTorch 2.8.0+cu128, Unsloth 2026.11.4, Transformers 4.56.2
 bitsandbytes 0.50.2, all pinned in [`uv.lock`](uv.lock)). This is the recommended
 setup for replication.
 
-**Fixed:** the data (sha256-verified), splits, windowing (12 × 5 min, stride 12),
+**Fixed:** the data and labels, splits, windowing (12 × 5 min, stride 12),
 serialization, the within-step feature permutation (seeded with `seed: 3407`), the
 LoRA adapters and the software versions. The adapters for Gemma 3 1B, SmolLM2 1.7B,
 Gemma 2 2B (IT and base), Qwen2.5 7B, Qwen2.5-VL 7B and Llama 3.1 8B were trained on
@@ -150,13 +161,22 @@ bf16 on Ampere+ and fp16 on older GPUs (e.g. T4), which can shift scores further
 #### Level 3: Retrain from scratch (GPU, longest)
 
 ```bash
-uv run python scripts/download_assets.py --data
 uv run python scripts/reproduce.py --mode retrain --models SmolLM2-135M
 ```
 
 Fine-tunes the backbone on the 2015–2021 training windows (20,000 windows,
 300 steps, seed 3407), then scores and evaluates. 7B models need ~16 GB+ of
 GPU memory.
+
+#### Rebuilding the labels (CPU, minutes)
+
+```bash
+uv run python scripts/build_labels.py --check
+```
+
+Rebuilds the Actual and Forecast LOR labels from the raw AEMO market notices and compares
+them with `data/labels/`. See [`data/README.md`](data/README.md) for how the labels are
+defined and [`docs/lor_labels.md`](docs/lor_labels.md) for the AEMO sources and checks.
 
 #### Individual stages
 
@@ -198,7 +218,7 @@ git clone https://github.com/arashlove/LORTrace.git && cd LORTrace
 # Environment (Python 3.10 + pinned GPU stack in .venv; the template's own torch is not used)
 uv sync --extra gpu
 
-# Data + adapters from the Hugging Face Hub
+# Adapters from the Hugging Face Hub (the data is already in the clone)
 uv run python scripts/download_assets.py
 
 # Quick check on one small model, then the full run
@@ -206,16 +226,13 @@ uv run python scripts/reproduce.py --mode rescore --models gemma-3-270m
 uv run python scripts/reproduce.py --mode rescore
 ```
 
-`--mode rescore` runs preprocess → score → evaluate for each backbone; metrics and
-per-model plots land in `outputs/rescore/<model>/evaluation/`. If the pod is
+`--mode rescore` runs preprocess → score → evaluate for each backbone; per-model
+metrics land in `outputs/rescore/<model>/evaluation/`. If the pod is
 interrupted, re-run the same command and scoring resumes from its last checkpoint.
 Run long jobs inside `tmux` (or with `nohup`) so they survive a dropped SSH or
 web-terminal session.
 
-To build the summary figures, run
-`uv run python scripts/make_figures.py --results outputs/rescore --out outputs/figures_rescore`
-on the pod, or copy `outputs/rescore/` back to your machine
-(e.g. `runpodctl send outputs/rescore`) and run it there.
+The summary figures are built at the end, in `outputs/figures_rescore/`.
 
 ### Method summary
 
@@ -229,6 +246,9 @@ on the pod, or copy `outputs/rescore/` back to your machine
   statistics are fitted on train only.
 - **Windows.** 12 steps (one hour), stride 12, serialized as
   `name is value` with values z-scored to one decimal.
+- **Labels.** Actual and Forecast LOR periods as stated in the text of AEMO's market
+  notices, following every update and cancellation. The forecast baseline uses only
+  notices published at least 60 minutes before each interval.
 - **Training.** Fully unsupervised LoRA (r = α = 16) on 20,000 training
   windows, 300 steps, effective batch 8; LOR labels never enter the inputs or
   the sample selection.
@@ -251,18 +271,23 @@ and adapters, and add its own configs, scripts and results to this repository.
 ## Repository layout
 
 ```
+├── data/
+│   ├── raw/                   # NSW1 5-minute series and the published AEMO market notices
+│   └── labels/                # LOR labels built from the notices by scripts/build_labels.py
 ├── configs/
 │   ├── base.yaml              # shared experimental settings
 │   ├── models/<model>.yaml    # one per backbone (differs only in model + paths)
-│   └── assets.yaml            # Hugging Face repo ids, revisions and checksums
+│   └── assets.yaml            # Hugging Face repo ids and revisions
 ├── src/lortrace/
+│   ├── labels.py              # market notices -> LOR labels
 │   └── benchmark/             # detection pipeline: preprocessing, serialization, training, scoring, evaluation
-├── scripts/                   # reproduce.py, make_figures.py, download_assets.py and the stage CLIs
+├── scripts/                   # reproduce.py, build_labels.py, make_figures.py, download_assets.py and the stage CLIs
 ├── results/<model>/           # released reference scores + metrics
 ├── report/results.qmd         # optional HTML report (same figures as scripts/make_figures.py)
-├── notebooks/lor_labels/      # how the LOR labels were reconstructed from AEMO notices
-├── data/                      # data/raw/ is filled by download_assets.py
+├── docs/                      # LOR label sources and checks; RunPod guide
+├── notebooks/                 # how the raw files were collected from AEMO (not needed to reproduce)
 ├── weights/                   # weights/<model>/adapter/ is filled by download_assets.py
+├── outputs/                   # everything the scripts generate (not in git)
 └── tests/                     # CPU unit tests: uv run pytest
 ```
 
@@ -295,7 +320,7 @@ If you use this code, data or adapters, please cite the dataset (see also
   Any use of the data requires citing the dataset above and acknowledging AEMO as
   the source of the underlying market data, which remains © AEMO under AEMO's
   [copyright permissions](https://www.aemo.com.au/privacy-and-legal-notices/copyright-permissions).
-  See the [dataset card](data/raw/README.md).
+  See the [dataset card](data/README.md).
 - **Adapters:** each follows its base model's license (Apache-2.0, Gemma Terms
   of Use, NVIDIA Open Model License, or Llama 3.1 Community License); see [`weights/README.md`](weights/README.md).
   Please cite the dataset if you use them.

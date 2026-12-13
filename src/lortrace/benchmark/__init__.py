@@ -6,7 +6,7 @@ Modules:
     serialization Turn numeric windows into text / tokens for the LLM.
     training      LoRA fine-tuning of a causal-LM backbone with Unsloth.
     scoring       Value-token negative log-likelihood anomaly scores.
-    evaluation    LOR recall metrics, forecast/actual matrices, and plots.
+    evaluation    LOR recall metrics and forecast/actual matrices.
     signature     Optional path log-signature window features.
 """
 

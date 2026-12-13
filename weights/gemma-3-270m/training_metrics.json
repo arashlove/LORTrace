@@ -1,0 +1,7 @@
+{
+  "n_training_windows": 20000,
+  "setting": "unsupervised",
+  "train_runtime_sec": 11748.0084,
+  "train_loss": 0.14249492526054383,
+  "model_name": "unsloth/gemma-3-270m-it"
+}

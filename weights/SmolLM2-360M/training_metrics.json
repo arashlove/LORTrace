@@ -1,0 +1,7 @@
+{
+  "n_training_windows": 20000,
+  "setting": "unsupervised",
+  "train_runtime_sec": 1283.1209,
+  "train_loss": 0.1283320508400599,
+  "model_name": "unsloth/SmolLM2-360M-bnb-4bit"
+}

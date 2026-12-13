@@ -70,7 +70,7 @@ print(
 ```
 
 ::: {.callout-important}
-Actual LOR windows are rarer than 1%, so **accuracy is not informative**. We report
+Only about 1% of windows are Actual LOR, so **accuracy is not informative**. We report
 **ROC-AUC** (ranking), **recall at score quantiles** \(q\in\{0.90,0.95,0.99\}\) and
 severity-specific recall. LOR3 recall is undefined because no Actual LOR3 window
 occurs in the evaluation period.

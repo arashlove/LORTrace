@@ -6,11 +6,12 @@ __pycache__/
 .pytest_cache/
 .ipynb_checkpoints/
 
-# Large assets live on the Hugging Face Hub (scripts/download_assets.py)
-data/raw/*
-!data/raw/README.md
+# LoRA adapters live on the Hugging Face Hub (scripts/download_assets.py)
 weights/*
 !weights/README.md
+!weights/*/
+weights/*/*
+!weights/*/training_metrics.json
 
 # Generated outputs
 outputs/
@@ -28,3 +29,6 @@ Thumbs.db
 
 # Local run logs (may contain local paths)
 *.log
+
+# Local archives in the repo root
+/*.zip

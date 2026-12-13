@@ -1,0 +1,7 @@
+{
+  "n_training_windows": 20000,
+  "setting": "unsupervised",
+  "train_runtime_sec": 988.5587,
+  "train_loss": 0.10757899105548858,
+  "model_name": "unsloth/Cosmos-Reason1-7B-unsloth-bnb-4bit"
+}

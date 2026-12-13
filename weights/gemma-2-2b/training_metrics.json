@@ -1,0 +1,7 @@
+{
+  "n_training_windows": 20000,
+  "setting": "unsupervised",
+  "train_runtime_sec": 581.0087,
+  "train_loss": 0.09672698001066844,
+  "model_name": "unsloth/gemma-2-2b-it-bnb-4bit"
+}

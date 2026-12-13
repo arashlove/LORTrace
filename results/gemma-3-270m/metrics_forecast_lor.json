@@ -13,63 +13,63 @@
     0.99
   ],
   "thresholds": {
-    "q90": 956.7810607910156,
-    "q95": 1025.2876281738281,
-    "q99": 1146.5923632812505
+    "q90": 205.41364288330078,
+    "q95": 221.2700210571289,
+    "q99": 251.27245101928713
   },
   "primary_quantile": "q95",
   "n_eval_labeled": 22602,
   "n_test_labeled": 22602,
   "ranking_metrics": {
-    "roc_auc": 0.5162876452748855,
-    "average_precision": 0.07058577615186795,
-    "precision_at_k": 0.08192281651997292,
-    "recall_at_k": 0.08192281651997292
+    "roc_auc": 0.6350390865486222,
+    "average_precision": 0.053819364738995186,
+    "precision_at_k": 0.10459183673469388,
+    "recall_at_k": 0.10459183673469388
   },
   "by_quantile": {
     "q90": {
-      "threshold": 956.7810607910156,
+      "threshold": 205.41364288330078,
       "binary_detection": {
-        "threshold": 956.7810607910156,
+        "threshold": 205.41364288330078,
         "n": 22602,
-        "n_positive": 1477,
-        "tp": 179,
-        "fp": 2082,
-        "fn": 1298,
-        "tn": 19043,
-        "precision": 0.07916850950906679,
-        "recall": 0.12119160460392688,
-        "f1": 0.09577314071696094,
-        "false_positive_rate": 0.09855621301775148,
-        "specificity": 0.9014437869822485,
-        "roc_auc": 0.5162876452748855,
-        "average_precision": 0.07058577615186795,
-        "precision_at_k": 0.08192281651997292,
-        "recall_at_k": 0.08192281651997292
+        "n_positive": 392,
+        "tp": 80,
+        "fp": 2181,
+        "fn": 312,
+        "tn": 20029,
+        "precision": 0.03538257408226449,
+        "recall": 0.20408163265306123,
+        "f1": 0.06030908405578591,
+        "false_positive_rate": 0.09819900945520035,
+        "specificity": 0.9018009905447997,
+        "roc_auc": 0.6350390865486222,
+        "average_precision": 0.053819364738995186,
+        "precision_at_k": 0.10459183673469388,
+        "recall_at_k": 0.10459183673469388
       },
       "per_severity_recall": {
         "LOR1": {
-          "n": 1002,
-          "detected": 94,
-          "recall": 0.09381237524950099
+          "n": 257,
+          "detected": 55,
+          "recall": 0.2140077821011673
         },
         "LOR2": {
-          "n": 432,
-          "detected": 63,
-          "recall": 0.14583333333333334
+          "n": 108,
+          "detected": 23,
+          "recall": 0.21296296296296297
         },
         "LOR3": {
-          "n": 43,
-          "detected": 22,
-          "recall": 0.5116279069767442
+          "n": 27,
+          "detected": 2,
+          "recall": 0.07407407407407407
         }
       },
       "event_detection": {
-        "n_events": 193,
-        "events_detected": 52,
-        "event_recall": 0.2694300518134715,
-        "event_precision": 0.09685979655019902,
-        "event_f1": 0.1424933839676174,
+        "n_events": 122,
+        "events_detected": 60,
+        "event_recall": 0.4918032786885246,
+        "event_precision": 0.05484298982750995,
+        "event_f1": 0.09868159269968434,
         "n_predicted_positive": 2261
       },
       "anomaly_detection_matrix": {
@@ -85,63 +85,63 @@
         ],
         "matrix": [
           [
-            19043,
-            908,
-            369,
-            21
+            20029,
+            202,
+            85,
+            25
           ],
           [
-            2082,
-            94,
-            63,
-            22
+            2181,
+            55,
+            23,
+            2
           ]
         ]
       }
     },
     "q95": {
-      "threshold": 1025.2876281738281,
+      "threshold": 221.2700210571289,
       "binary_detection": {
-        "threshold": 1025.2876281738281,
+        "threshold": 221.2700210571289,
         "n": 22602,
-        "n_positive": 1477,
-        "tp": 89,
-        "fp": 1042,
-        "fn": 1388,
-        "tn": 20083,
-        "precision": 0.07869142351900972,
-        "recall": 0.06025727826675694,
-        "f1": 0.0682515337423313,
-        "false_positive_rate": 0.04932544378698225,
-        "specificity": 0.9506745562130178,
-        "roc_auc": 0.5162876452748855,
-        "average_precision": 0.07058577615186795,
-        "precision_at_k": 0.08192281651997292,
-        "recall_at_k": 0.08192281651997292
+        "n_positive": 392,
+        "tp": 60,
+        "fp": 1071,
+        "fn": 332,
+        "tn": 21139,
+        "precision": 0.05305039787798409,
+        "recall": 0.15306122448979592,
+        "f1": 0.07879185817465528,
+        "false_positive_rate": 0.04822152183701035,
+        "specificity": 0.9517784781629897,
+        "roc_auc": 0.6350390865486222,
+        "average_precision": 0.053819364738995186,
+        "precision_at_k": 0.10459183673469388,
+        "recall_at_k": 0.10459183673469388
       },
       "per_severity_recall": {
         "LOR1": {
-          "n": 1002,
-          "detected": 38,
-          "recall": 0.03792415169660679
+          "n": 257,
+          "detected": 40,
+          "recall": 0.1556420233463035
         },
         "LOR2": {
-          "n": 432,
-          "detected": 39,
-          "recall": 0.09027777777777778
+          "n": 108,
+          "detected": 19,
+          "recall": 0.17592592592592593
         },
         "LOR3": {
-          "n": 43,
-          "detected": 12,
-          "recall": 0.27906976744186046
+          "n": 27,
+          "detected": 1,
+          "recall": 0.037037037037037035
         }
       },
       "event_detection": {
-        "n_events": 193,
-        "events_detected": 33,
-        "event_recall": 0.17098445595854922,
-        "event_precision": 0.09372236958443855,
-        "event_f1": 0.12107786296533465,
+        "n_events": 122,
+        "events_detected": 47,
+        "event_recall": 0.38524590163934425,
+        "event_precision": 0.08399646330680813,
+        "event_f1": 0.13792144809798138,
         "n_predicted_positive": 1131
       },
       "anomaly_detection_matrix": {
@@ -157,63 +157,63 @@
         ],
         "matrix": [
           [
-            20083,
-            964,
-            393,
-            31
+            21139,
+            217,
+            89,
+            26
           ],
           [
-            1042,
-            38,
-            39,
-            12
+            1071,
+            40,
+            19,
+            1
           ]
         ]
       }
     },
     "q99": {
-      "threshold": 1146.5923632812505,
+      "threshold": 251.27245101928713,
       "binary_detection": {
-        "threshold": 1146.5923632812505,
+        "threshold": 251.27245101928713,
         "n": 22602,
-        "n_positive": 1477,
-        "tp": 18,
-        "fp": 209,
-        "fn": 1459,
-        "tn": 20916,
-        "precision": 0.07929515418502203,
-        "recall": 0.012186865267433988,
-        "f1": 0.021126760563380285,
-        "false_positive_rate": 0.009893491124260355,
-        "specificity": 0.9901065088757397,
-        "roc_auc": 0.5162876452748855,
-        "average_precision": 0.07058577615186795,
-        "precision_at_k": 0.08192281651997292,
-        "recall_at_k": 0.08192281651997292
+        "n_positive": 392,
+        "tp": 31,
+        "fp": 196,
+        "fn": 361,
+        "tn": 22014,
+        "precision": 0.13656387665198239,
+        "recall": 0.07908163265306123,
+        "f1": 0.10016155088852989,
+        "false_positive_rate": 0.008824853669518235,
+        "specificity": 0.9911751463304818,
+        "roc_auc": 0.6350390865486222,
+        "average_precision": 0.053819364738995186,
+        "precision_at_k": 0.10459183673469388,
+        "recall_at_k": 0.10459183673469388
       },
       "per_severity_recall": {
         "LOR1": {
-          "n": 1002,
-          "detected": 6,
-          "recall": 0.005988023952095809
+          "n": 257,
+          "detected": 19,
+          "recall": 0.07392996108949416
         },
         "LOR2": {
-          "n": 432,
+          "n": 108,
           "detected": 12,
-          "recall": 0.027777777777777776
+          "recall": 0.1111111111111111
         },
         "LOR3": {
-          "n": 43,
+          "n": 27,
           "detected": 0,
           "recall": 0.0
         }
       },
       "event_detection": {
-        "n_events": 193,
-        "events_detected": 11,
-        "event_recall": 0.05699481865284974,
-        "event_precision": 0.0881057268722467,
-        "event_f1": 0.06921503854019193,
+        "n_events": 122,
+        "events_detected": 29,
+        "event_recall": 0.23770491803278687,
+        "event_precision": 0.21585903083700442,
+        "event_f1": 0.22625587134782263,
         "n_predicted_positive": 227
       },
       "anomaly_detection_matrix": {
@@ -229,14 +229,14 @@
         ],
         "matrix": [
           [
-            20916,
-            996,
-            420,
-            43
+            22014,
+            238,
+            96,
+            27
           ],
           [
-            209,
-            6,
+            196,
+            19,
             12,
             0
           ]
@@ -244,48 +244,48 @@
       }
     }
   },
-  "threshold": 1025.2876281738281,
+  "threshold": 221.2700210571289,
   "binary_detection": {
-    "threshold": 1025.2876281738281,
+    "threshold": 221.2700210571289,
     "n": 22602,
-    "n_positive": 1477,
-    "tp": 89,
-    "fp": 1042,
-    "fn": 1388,
-    "tn": 20083,
-    "precision": 0.07869142351900972,
-    "recall": 0.06025727826675694,
-    "f1": 0.0682515337423313,
-    "false_positive_rate": 0.04932544378698225,
-    "specificity": 0.9506745562130178,
-    "roc_auc": 0.5162876452748855,
-    "average_precision": 0.07058577615186795,
-    "precision_at_k": 0.08192281651997292,
-    "recall_at_k": 0.08192281651997292
+    "n_positive": 392,
+    "tp": 60,
+    "fp": 1071,
+    "fn": 332,
+    "tn": 21139,
+    "precision": 0.05305039787798409,
+    "recall": 0.15306122448979592,
+    "f1": 0.07879185817465528,
+    "false_positive_rate": 0.04822152183701035,
+    "specificity": 0.9517784781629897,
+    "roc_auc": 0.6350390865486222,
+    "average_precision": 0.053819364738995186,
+    "precision_at_k": 0.10459183673469388,
+    "recall_at_k": 0.10459183673469388
   },
   "per_severity_recall": {
     "LOR1": {
-      "n": 1002,
-      "detected": 38,
-      "recall": 0.03792415169660679
+      "n": 257,
+      "detected": 40,
+      "recall": 0.1556420233463035
     },
     "LOR2": {
-      "n": 432,
-      "detected": 39,
-      "recall": 0.09027777777777778
+      "n": 108,
+      "detected": 19,
+      "recall": 0.17592592592592593
     },
     "LOR3": {
-      "n": 43,
-      "detected": 12,
-      "recall": 0.27906976744186046
+      "n": 27,
+      "detected": 1,
+      "recall": 0.037037037037037035
     }
   },
   "event_detection": {
-    "n_events": 193,
-    "events_detected": 33,
-    "event_recall": 0.17098445595854922,
-    "event_precision": 0.09372236958443855,
-    "event_f1": 0.12107786296533465,
+    "n_events": 122,
+    "events_detected": 47,
+    "event_recall": 0.38524590163934425,
+    "event_precision": 0.08399646330680813,
+    "event_f1": 0.13792144809798138,
     "n_predicted_positive": 1131
   },
   "anomaly_detection_matrix": {
@@ -301,58 +301,58 @@
     ],
     "matrix": [
       [
-        20083,
-        964,
-        393,
-        31
+        21139,
+        217,
+        89,
+        26
       ],
       [
-        1042,
-        38,
-        39,
-        12
+        1071,
+        40,
+        19,
+        1
       ]
     ]
   },
   "actual_lor_benchmark": {
-    "precision": 0.24267782426778242,
-    "recall": 0.03926878808395396,
+    "precision": 0.6352941176470588,
+    "recall": 0.413265306122449,
     "per_severity_recall": {
       "LOR1": {
-        "n": 1002,
-        "detected": 39,
-        "recall": 0.038922155688622756
+        "n": 257,
+        "detected": 117,
+        "recall": 0.45525291828793774
       },
       "LOR2": {
-        "n": 432,
-        "detected": 16,
-        "recall": 0.037037037037037035
+        "n": 108,
+        "detected": 31,
+        "recall": 0.28703703703703703
       },
       "LOR3": {
-        "n": 43,
-        "detected": 3,
-        "recall": 0.06976744186046512
+        "n": 27,
+        "detected": 14,
+        "recall": 0.5185185185185185
       }
     }
   },
   "lor_benchmark": {
-    "precision": 0.24267782426778242,
-    "recall": 0.03926878808395396,
+    "precision": 0.6352941176470588,
+    "recall": 0.413265306122449,
     "per_severity_recall": {
       "LOR1": {
-        "n": 1002,
-        "detected": 39,
-        "recall": 0.038922155688622756
+        "n": 257,
+        "detected": 117,
+        "recall": 0.45525291828793774
       },
       "LOR2": {
-        "n": 432,
-        "detected": 16,
-        "recall": 0.037037037037037035
+        "n": 108,
+        "detected": 31,
+        "recall": 0.28703703703703703
       },
       "LOR3": {
-        "n": 43,
-        "detected": 3,
-        "recall": 0.06976744186046512
+        "n": 27,
+        "detected": 14,
+        "recall": 0.5185185185185185
       }
     }
   }

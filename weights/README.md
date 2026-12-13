@@ -63,7 +63,7 @@ effective batch 8. Training data: AEMO NSW1, 2015–2021, no LOR-based filtering
 ## Usage
 
 ```bash
-uv run python scripts/download_assets.py --weights
+uv run python scripts/download_assets.py --models gemma-3-270m
 uv run python scripts/reproduce.py --mode rescore --models gemma-3-270m
 ```
 

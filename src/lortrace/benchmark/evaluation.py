@@ -3,8 +3,9 @@
 Ground truth is the *actual* LOR severity; the AEMO *forecast* LOR is reported
 as a benchmark detector. Headline outputs are (a) anomaly recall of LOR events,
 overall and per severity, and (b) the ordered LOR matrix (rows = forecast
-LOR1/2/3, columns = actual LOR1/2/3). Metrics, matrices, a top-anomaly table,
-and diagnostic plots are written to the evaluation artifacts directory.
+LOR1/2/3, columns = actual LOR1/2/3). Metrics, matrices and a top-anomaly table
+are written to the evaluation artifacts directory. Figures are made separately,
+across all backbones, by ``scripts/make_figures.py``.
 
 The validation and test splits are scored together (``val_test``) after training.
 Score quantiles (default 90th, 95th, 99th) are fitted on that combined set and
@@ -89,7 +90,7 @@ def _metrics_at_threshold(
 
 
 def _select_threshold(cfg: Config, val: dict[str, np.ndarray]) -> float:
-    """Return the middle configured quantile threshold (default reference for plots)."""
+    """Return the middle configured quantile threshold."""
     quantiles = list(cfg.evaluation.threshold_quantiles)
     mid = quantiles[len(quantiles) // 2]
     return float(np.quantile(val["scores"], float(mid)))
@@ -277,151 +278,6 @@ def _forecast_benchmark(forecast_sev: np.ndarray, actual_sev: np.ndarray) -> dic
     return _lor_benchmark(forecast_sev, actual_sev)
 
 
-# --------------------------------------------------------------------------- #
-# Plotting                                                                     #
-# --------------------------------------------------------------------------- #
-def _make_plots(
-    cfg: Config,
-    out_dir: Path,
-    test: dict[str, np.ndarray],
-    val: dict[str, np.ndarray],
-    thresholds: dict[str, float],
-    gt_key: str | None = None,
-) -> list[str]:
-    import matplotlib
-
-    matplotlib.use("Agg")
-    import matplotlib.pyplot as plt
-
-    key = gt_key or GT_SEV_KEY
-    gt_label = "forecast LOR" if key == "forecast_sev" else "actual LOR"
-    saved: list[str] = []
-    scores = test["scores"]
-    gt = _gt_sev(test, key)
-    y = (gt > 0).astype(int)
-    ts = test["end_ts"].astype("datetime64[ns]")
-    order = np.argsort(test["end_ts"])
-    ref_thr = thresholds.get("q95") or next(iter(thresholds.values()))
-    q_colors = {"q90": "#3498db", "q95": "#e67e22", "q99": "#c0392b"}
-
-    # 1. Score timeline with LOR shading.
-    fig, ax = plt.subplots(figsize=(14, 4))
-    ax.plot(ts[order], scores[order], lw=0.5, color="steelblue", label="anomaly score")
-    for label, thr in thresholds.items():
-        ax.axhline(
-            thr, color=q_colors.get(label, "gray"), ls="--", lw=1,
-            label=f"{label} ({thr:.1f})",
-        )
-    lor_ts = ts[order][gt[order] > 0]
-    for t in lor_ts:
-        ax.axvline(t, color="orange", alpha=0.2, lw=0.5)
-    ax.set_title(f"Anomaly score over time (orange = {gt_label})")
-    ax.set_ylabel("value-token NLL")
-    ax.legend(loc="upper right")
-    fig.tight_layout()
-    p = out_dir / "score_timeline.png"
-    fig.savefig(p, dpi=120)
-    plt.close(fig)
-    saved.append(p.name)
-
-    # 2. ROC + PR curves.
-    if 0 < y.sum() < len(y):
-        try:
-            from sklearn import metrics as skm
-
-            fpr, tpr, _ = skm.roc_curve(y, scores)
-            prec, rec, _ = skm.precision_recall_curve(y, scores)
-            fig, axes = plt.subplots(1, 2, figsize=(11, 4.5))
-            axes[0].plot(fpr, tpr, color="steelblue")
-            axes[0].plot([0, 1], [0, 1], ls="--", color="gray")
-            axes[0].set_title(f"ROC (AUC={skm.roc_auc_score(y, scores):.3f})")
-            axes[0].set_xlabel("FPR")
-            axes[0].set_ylabel("TPR")
-            axes[1].plot(rec, prec, color="darkorange")
-            axes[1].set_title(f"PR (AP={skm.average_precision_score(y, scores):.3f})")
-            axes[1].set_xlabel("Recall")
-            axes[1].set_ylabel("Precision")
-            fig.tight_layout()
-            p = out_dir / "roc_pr_curves.png"
-            fig.savefig(p, dpi=120)
-            plt.close(fig)
-            saved.append(p.name)
-        except Exception:
-            pass
-
-    # 3. Score distribution by severity.
-    fig, ax = plt.subplots(figsize=(8, 4.5))
-    for level in (0, 1, 2, 3):
-        vals = scores[gt == level]
-        if len(vals):
-            ax.hist(vals, bins=50, alpha=0.5, density=True, label=f"{gt_label}={level}")
-    for label, thr in thresholds.items():
-        ax.axvline(thr, color=q_colors.get(label, "gray"), ls="--", lw=1, label=label)
-    ax.set_title(f"Score distribution by {gt_label} severity")
-    ax.set_xlabel("value-token NLL")
-    ax.legend()
-    fig.tight_layout()
-    p = out_dir / "score_distribution.png"
-    fig.savefig(p, dpi=120)
-    plt.close(fig)
-    saved.append(p.name)
-
-    # 4. Threshold sweep on evaluation scores.
-    v_scores = val["scores"]
-    v_y = (_gt_sev(val, key) > 0).astype(int)
-    if 0 < v_y.sum() < len(v_y):
-        thr_grid = np.quantile(v_scores, np.linspace(0.5, 0.999, 100))
-        precs, recs, f1s = [], [], []
-        for thr in thr_grid:
-            pred = (v_scores >= thr).astype(int)
-            tp = ((pred == 1) & (v_y == 1)).sum()
-            fp = ((pred == 1) & (v_y == 0)).sum()
-            fn = ((pred == 0) & (v_y == 1)).sum()
-            pr = tp / (tp + fp) if (tp + fp) else 0.0
-            re = tp / (tp + fn) if (tp + fn) else 0.0
-            precs.append(pr)
-            recs.append(re)
-            f1s.append(2 * pr * re / (pr + re) if (pr + re) else 0.0)
-        fig, ax = plt.subplots(figsize=(8, 4.5))
-        ax.plot(thr_grid, precs, label="precision")
-        ax.plot(thr_grid, recs, label="recall")
-        ax.plot(thr_grid, f1s, label="F1")
-        for label, thr in thresholds.items():
-            ax.axvline(thr, color=q_colors.get(label, "gray"), ls="--", lw=1, label=label)
-        ax.set_title("Validation threshold sweep")
-        ax.set_xlabel("threshold")
-        ax.legend()
-        fig.tight_layout()
-        p = out_dir / "threshold_sweep.png"
-        fig.savefig(p, dpi=120)
-        plt.close(fig)
-        saved.append(p.name)
-
-    # 5. Optional feature attribution.
-    if "feature_scores" in test and test["feature_scores"].size:
-        manifest_features = cfg.features.per_step
-        feat = test["feature_scores"]
-        flagged = scores >= ref_thr
-        if flagged.any() and (~flagged).any():
-            anom = np.nanmean(feat[flagged], axis=0)
-            norm = np.nanmean(feat[~flagged], axis=0)
-            fig, ax = plt.subplots(figsize=(9, 4.5))
-            x = np.arange(len(manifest_features))
-            ax.bar(x - 0.2, norm, width=0.4, label="normal")
-            ax.bar(x + 0.2, anom, width=0.4, label="flagged")
-            ax.set_xticks(x)
-            ax.set_xticklabels(list(manifest_features), rotation=40, ha="right")
-            ax.set_title("Mean per-feature NLL: flagged vs normal")
-            ax.legend()
-            fig.tight_layout()
-            p = out_dir / "feature_attribution.png"
-            fig.savefig(p, dpi=120)
-            plt.close(fig)
-            saved.append(p.name)
-
-    return saved
-
-
 def _write_top_anomalies(out_dir: Path, test: dict[str, np.ndarray], k: int = 100) -> None:
     import csv
 
@@ -496,10 +352,11 @@ def build_metrics_bundle(
     }
 
 
-def run_evaluation(
-    cfg: Config, ground_truth: str = "actual", write_plots: bool = True
-) -> dict[str, Any]:
-    """Compute metrics/plots and write them to the evaluation directory.
+def run_evaluation(cfg: Config, ground_truth: str = "actual") -> dict[str, Any]:
+    """Compute metrics and write them to the evaluation directory.
+
+    No figures are drawn here: the paper figures are built across all backbones
+    by ``scripts/make_figures.py``.
 
     ``ground_truth`` may be ``actual``, ``forecast``, or ``both``.
     """
@@ -530,17 +387,7 @@ def run_evaluation(
             primary = bundle
 
     assert primary is not None
-    if write_plots:
-        plots = _make_plots(
-            cfg,
-            out_dir,
-            eval_data,
-            eval_data,
-            thresholds,
-            gt_key=primary["ground_truth_key"],
-        )
-        primary["plots"] = plots
-        _write_top_anomalies(out_dir, eval_data)
+    _write_top_anomalies(out_dir, eval_data)
 
     (out_dir / "metrics.json").write_text(json.dumps(primary, indent=2), encoding="utf-8")
     return primary

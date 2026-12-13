@@ -7,10 +7,10 @@ region: NSW1
 
 data:
   # AEMO NSW1 5-minute dispatch series (interval-ending timestamps).
-  main_csv: data/raw/causality_framework_2015-2026_NSW1.csv.gz
+  main_csv: data/raw/causality_framework_2015-2026_NSW1.csv.xz
   # Lack-Of-Reserve labels: Actual = ground truth, Forecast = AEMO baseline.
-  actual_lor_csv: data/raw/Actual_LOR_Final.csv.gz
-  forecast_lor_csv: data/raw/FORECAST_LOR_Final.csv.gz
+  actual_lor_csv: data/labels/Actual_LOR_Final.csv.xz
+  forecast_lor_csv: data/labels/FORECAST_LOR_Final.csv.xz
   timestamp_col: date
   region_col: REGIONID
 

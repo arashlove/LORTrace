@@ -71,7 +71,7 @@ def main() -> None:
     cfg = load_config(args.config)
     results = run_evaluation(cfg, ground_truth=args.ground_truth)
     _print_results(results)
-    print(f"Full metrics + plots written under: {cfg.artifacts.evaluation_dir}")
+    print(f"Full metrics written under: {cfg.artifacts.evaluation_dir}")
     if args.ground_truth == "both":
         print("Also wrote metrics_actual_lor.json and metrics_forecast_lor.json")
 

@@ -1,0 +1,7 @@
+{
+  "n_training_windows": 20000,
+  "setting": "unsupervised",
+  "train_runtime_sec": 1102.4374,
+  "train_loss": 0.09739099800586701,
+  "model_name": "unsloth/Meta-Llama-3.1-8B-bnb-4bit"
+}

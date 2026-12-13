@@ -1,0 +1,7 @@
+{
+  "n_training_windows": 20000,
+  "setting": "unsupervised",
+  "train_runtime_sec": 2951.6821,
+  "train_loss": 0.10724274893601736,
+  "model_name": "unsloth/Qwen2.5-1.5B-bnb-4bit"
+}
