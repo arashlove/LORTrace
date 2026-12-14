@@ -22,7 +22,7 @@ Data from the LORTrace project (Karimadini et al.). Code:
 
 | File | Rows | Description |
 |---|---|---|
-| `raw/causality_framework_2015-2026_NSW1.csv.xz` | 1,222,676 | NSW1 5-minute dispatch series assembled from AEMO data, 2015-01-01 00:05 → 2026-02-02 09:00 (interval-ending timestamps). Contains duplicated timestamps from price re-runs; the pipeline keeps the last record per timestamp (1,166,508 unique). |
+| `raw/causality_framework_2015-2026_NSW1.csv.xz` | 1,222,676 | NSW1 5-minute series: AEMO market data plus Sydney temperature from Open-Meteo, 2015-01-01 00:05 → 2026-02-02 09:00 (interval-ending timestamps). Contains duplicated timestamps from price re-runs; the pipeline keeps the last record per timestamp (1,166,508 unique). |
 | `raw/market_notices/*.zip` | 115 files | AEMO `MARKETNOTICEDATA` archives exactly as published, one per month, January 2015 → July 2024. |
 | `raw/market_notices_2024.csv.gz` | | The same notices for January → September 2024 in plain text, from the AEMO website. |
 | `labels/Actual_LOR_Final.csv.xz` | 5,038,560 | Actual Lack-of-Reserve flags (`ACTUAL_LOR1..3`) on the 5-minute grid for all NEM regions. **Ground truth.** |
@@ -65,6 +65,10 @@ NETINTERCHANGE, DISPATCHABLELOAD, AVAILABLEGENERATION, DEMANDFORECAST,
 INTERVENTION, TOTALINTERMITTENTGENERATION, UIGF, SEMISCHEDULE_CLEAREDMW,
 DEMAND_AND_NONSCHEDGEN, BDU_CLEAREDMW_GEN, BDU_CLEAREDMW_LOAD, TEMPERATURE`
 
+`TEMPERATURE` is not AEMO data. It is the hourly 2 m air temperature (°C) for Sydney from
+the [Open-Meteo Historical Weather API](https://open-meteo.com/en/docs/historical-weather-api),
+converted to NEM time (UTC+10), with each hourly value repeated across its 5-minute steps.
+
 ## License and attribution
 
 The curation of this dataset (the reconstructed Actual and Forecast LOR
@@ -78,11 +82,12 @@ give appropriate credit**. For this dataset, appropriate credit means:
 
 1. **Citing this dataset** (below) in any publication, report, thesis, model card or
    software that uses the data or anything derived from it, and
-2. **Acknowledging AEMO** as the source of the underlying market data.
+2. **Acknowledging AEMO** as the source of the underlying market data, and
+3. **Acknowledging Open-Meteo** as the source of the temperature data.
 
 Suggested acknowledgement: *"This work uses the AEMO NEM Lack-of-Reserve
 dataset of Karimadini et al. (2026), derived from public data published by the
-Australian Energy Market Operator (AEMO)."*
+Australian Energy Market Operator (AEMO), with weather data by Open-Meteo.com."*
 
 ```bibtex
 @misc{karimadini2026aemonemlor,
@@ -103,3 +108,10 @@ which require accurate attribution to AEMO as the author of the source
 material, and those terms continue to apply to the AEMO material. The CC BY 4.0
 license above covers the authors' contributions only. AEMO does not endorse
 this derived dataset.
+
+### Temperature data
+
+[Weather data by Open-Meteo.com](https://open-meteo.com/), licensed under
+[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)
+(DOI [10.5281/zenodo.7970649](https://doi.org/10.5281/zenodo.7970649)). Changes made:
+converted to UTC+10 and repeated to 5-minute steps.

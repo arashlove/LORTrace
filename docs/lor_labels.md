@@ -50,13 +50,15 @@ using forecasts published at least 60 minutes ahead.
   labels have 7 and 6 intervals.
 - Later reports were not checked.
 
-**Price and demand series**
+**5-minute series**
 - Compared with AEMO's monthly price and demand files for October 2021 to July 2024
   (298,080 intervals): demand matches in all of them and price in 99.91%.
 - The other 259 intervals, mostly in June and November 2022, have more than one price
   record, and the pipeline's rule of keeping the last record picks a different one from
   AEMO's published price. They fall in 99 of the 22,602 evaluation hours.
-- The other columns were not compared with AEMO.
+- Temperature comes from Open-Meteo, not AEMO. All 97,209 hourly values from January 2015 to
+  February 2026 match its Sydney data to within rounding.
+- The other columns were not compared with their source.
 
 ## Known limits
 

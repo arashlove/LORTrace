@@ -2,7 +2,7 @@
 
 Language models for electricity-market stress: detecting and explaining
 **Lack-of-Reserve (LOR)** conditions in the Australian National Electricity
-Market (NEM) from AEMO five-minute dispatch data.
+Market (NEM) from AEMO five-minute dispatch data and Sydney temperature.
 
 > Arash Karimadini, Kaveh Karimadini, Xuyun Zhang, Usman Naseem, Amin Beheshti
 > School of Computing, Macquarie University
@@ -320,6 +320,7 @@ If you use this code, data or adapters, please cite the dataset (see also
   Any use of the data requires citing the dataset above and acknowledging AEMO as
   the source of the underlying market data, which remains © AEMO under AEMO's
   [copyright permissions](https://www.aemo.com.au/privacy-and-legal-notices/copyright-permissions).
+  Temperature is [weather data by Open-Meteo.com](https://open-meteo.com/) (CC BY 4.0).
   See the [dataset card](data/README.md).
 - **Adapters:** each follows its base model's license (Apache-2.0, Gemma Terms
   of Use, NVIDIA Open Model License, or Llama 3.1 Community License); see [`weights/README.md`](weights/README.md).
