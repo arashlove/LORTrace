@@ -13,6 +13,10 @@ anomaly score misses many LOR hours. They do not replace the results of the 15 b
 Compare `no-gap` and `no-lor` with `control`, not with the released adapters, which were
 trained on other hardware. Report all four runs, whatever they show.
 
+The `no-lor` models of 14 December 2026 were trained just before the labels of 16 June 2021
+were corrected (see [`lor_labels.md`](lor_labels.md)). They swap 118 of the 20,000 windows; with
+the current labels it would be 115, and other random replacements.
+
 Everything is written to `outputs/experiments/<run>/<model>/`. `results/`, `weights/` and the
 Hugging Face repositories are not changed.
 

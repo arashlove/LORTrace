@@ -27,9 +27,9 @@ Data from the LORTrace project (Karimadini et al.). Code:
 | `raw/market_notices_2024.csv.gz` | | The same notices for January → September 2024 in plain text, from the AEMO website. |
 | `labels/Actual_LOR_Final.csv.xz` | 5,038,560 | Actual Lack-of-Reserve flags (`ACTUAL_LOR1..3`) on the 5-minute grid for all NEM regions. **Ground truth.** |
 | `labels/FORECAST_LOR_Final.csv.xz` | 5,038,560 | Forecast LOR flags (`FORECAST_LOR1..3`) on the same grid, from forecasts published at least 60 minutes ahead. **Institutional baseline.** |
-| `labels/actual_intervals.csv` | 471 | Start, end, level, region and notice ids of every actual LOR. |
+| `labels/actual_intervals.csv` | 476 | Start, end, level, region and notice ids of every actual LOR. |
 | `labels/forecast_periods.csv` | 6,537 | Every version of every forecast period, with when it was issued and superseded. |
-| `labels/needs_review.csv` | 124 | Notices worth checking by hand, e.g. not matched, not parsed or never cancelled, with the reason. |
+| `labels/needs_review.csv` | 126 | Notices worth checking by hand, e.g. not matched, not parsed or never cancelled, with the reason. |
 
 Labels end on 2024-07-30. `pandas.read_csv` reads the `.xz` and `.gz` files directly.
 

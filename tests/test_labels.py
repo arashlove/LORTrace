@@ -78,3 +78,21 @@ def test_released_labels_match_aemo_quarterly_reports(level):
     days = a.START.dt.strftime("%Y-%m-%d")
     days = set(days[(days < "2022-06-15") | (days > "2022-06-24")])
     assert days == set(AEMO_NSW_DAYS[level].split())
+
+
+def test_late_cancellation_does_not_join_two_actual_lors():
+    """As on 6 July 2022, when the first LOR1 was cancelled after the second had ended."""
+    declared = ("AEMO ELECTRICITY MARKET NOTICE An Actual LOR1 condition has been declared for the NSW region "
+                "from {} hrs. The Actual LOR1 condition is forecast to exist until {} hrs.")
+    cancelled = ("AEMO ELECTRICITY MARKET NOTICE The Actual LOR1 Condition in the NSW Region advised in AEMO "
+                 "Electricity Market Notice No.{} is cancelled at {} hrs 06/07/2022")
+    title = "Actual Lack Of Reserve Level 1 (LOR1) in the NSW Region on 06/07/2022"
+    raw = pd.DataFrame([
+        (100049, "2022-07-06 12:49", title, declared.format(1230, 1600)),
+        (100057, "2022-07-06 17:52", title, declared.format(1730, 1900)),
+        (100058, "2022-07-06 18:19", "Cancellation of " + title, cancelled.format(100057, 1800)),
+        (100059, "2022-07-06 18:24", "Cancellation of " + title, cancelled.format(100049, 1330)),
+    ], columns=["NOTICEID", "ISSUE_TIME", "TITLE", "TEXT"])
+    raw["ISSUE_TIME"] = pd.to_datetime(raw.ISSUE_TIME)
+    actual = labels.actual_intervals(labels.parse_notices(labels.lor_notices(raw)), [])
+    assert [(f"{a.START:%H:%M}", f"{a.END:%H:%M}") for a in actual.itertuples()] == [("12:30", "13:30"), ("17:30", "18:00")]

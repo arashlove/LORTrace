@@ -66,31 +66,31 @@ baseline.
 
 ### Main results
 
-Pooled validation + test set: 22,602 one-hour windows, 255 Actual LOR (1.13%: 205 LOR1,
+Pooled validation + test set: 22,602 one-hour windows, 252 Actual LOR (1.11%: 202 LOR1,
 50 LOR2). Recall is at model-specific score quantiles; the best value in each column is
 bold. Backbones are grouped by family, smallest first. All scores were computed on an
 NVIDIA L40S (see [Reproducibility](#reproducibility-what-to-expect)).
 
 | Backbone | ROC-AUC | AP | Recall q90 | Recall q95 | Recall q99 |
 |---|---|---|---|---|---|
-| SmolLM2 135M | 0.690 | 0.079 | 0.282 | 0.231 | **0.157** |
-| SmolLM2 360M | **0.696** | **0.080** | **0.286** | **0.235** | 0.153 |
-| SmolLM 1.7B | 0.689 | 0.063 | 0.267 | 0.204 | 0.090 |
-| SmolLM2 1.7B | 0.680 | 0.063 | 0.267 | 0.216 | 0.129 |
-| Gemma 3 270M | 0.686 | 0.067 | 0.263 | 0.216 | 0.125 |
-| Gemma 3 1B (base) | 0.686 | 0.063 | 0.278 | 0.227 | 0.125 |
-| Gemma 2 2B IT | 0.673 | 0.055 | 0.255 | 0.204 | 0.114 |
-| Gemma 2 2B (base) | 0.669 | 0.053 | 0.255 | 0.208 | 0.114 |
-| Qwen2.5 0.5B | 0.685 | 0.061 | 0.263 | 0.212 | 0.118 |
-| Qwen2.5 1.5B | 0.682 | 0.057 | 0.267 | 0.204 | 0.118 |
-| Qwen2.5 7B | 0.671 | 0.049 | 0.259 | 0.196 | 0.098 |
-| Qwen2.5-VL 7B Instruct | 0.670 | 0.055 | 0.247 | 0.196 | 0.110 |
-| Mistral 7B v0.3 | 0.673 | 0.049 | 0.259 | 0.204 | 0.106 |
-| Cosmos Reason1 7B | 0.672 | 0.054 | 0.251 | 0.204 | 0.118 |
-| Llama 3.1 8B | 0.670 | 0.050 | 0.263 | 0.204 | 0.102 |
+| SmolLM2 135M | 0.691 | 0.079 | 0.286 | 0.234 | **0.159** |
+| SmolLM2 360M | **0.697** | **0.080** | **0.290** | **0.238** | 0.155 |
+| SmolLM 1.7B | 0.690 | 0.064 | 0.270 | 0.206 | 0.091 |
+| SmolLM2 1.7B | 0.681 | 0.064 | 0.270 | 0.218 | 0.131 |
+| Gemma 3 270M | 0.687 | 0.068 | 0.266 | 0.218 | 0.127 |
+| Gemma 3 1B (base) | 0.687 | 0.063 | 0.282 | 0.230 | 0.127 |
+| Gemma 2 2B IT | 0.674 | 0.055 | 0.258 | 0.206 | 0.115 |
+| Gemma 2 2B (base) | 0.669 | 0.053 | 0.258 | 0.210 | 0.115 |
+| Qwen2.5 0.5B | 0.686 | 0.061 | 0.266 | 0.214 | 0.119 |
+| Qwen2.5 1.5B | 0.682 | 0.057 | 0.270 | 0.206 | 0.119 |
+| Qwen2.5 7B | 0.672 | 0.049 | 0.262 | 0.198 | 0.099 |
+| Qwen2.5-VL 7B Instruct | 0.670 | 0.055 | 0.250 | 0.198 | 0.111 |
+| Mistral 7B v0.3 | 0.674 | 0.050 | 0.262 | 0.206 | 0.107 |
+| Cosmos Reason1 7B | 0.673 | 0.054 | 0.254 | 0.206 | 0.119 |
+| Llama 3.1 8B | 0.670 | 0.050 | 0.266 | 0.206 | 0.103 |
 
-For reference, AEMO's own forecast (published at least 60 minutes ahead) covers 162 of
-the 255 Actual LOR windows: recall 0.635, precision 0.413, from 392 flagged windows. It is
+For reference, AEMO's own forecast (published at least 60 minutes ahead) covers 161 of
+the 252 Actual LOR windows: recall 0.639, precision 0.411, from 392 flagged windows. It is
 a different task: AEMO predicts ahead using its reserve projections, while the models score
 how unusual the recorded hour is and never see LOR labels.
 
@@ -99,10 +99,10 @@ scores, the same number as the AEMO forecast:
 
 | Method | ROC-AUC | AP | Precision | Recall | F1 |
 |---|---|---|---|---|---|
-| AEMO forecast | – | – | 0.413 | 0.635 | 0.501 |
-| Lowest surplus (availability − demand) | 0.968 | 0.336 | 0.311 | 0.478 | 0.377 |
-| Isolation Forest (mean of 10 seeds) | 0.860 | 0.067 | 0.048 | 0.075 | 0.059 |
-| SmolLM2 360M | 0.696 | 0.080 | 0.120 | 0.184 | 0.145 |
+| AEMO forecast | – | – | 0.411 | 0.639 | 0.500 |
+| Lowest surplus (availability − demand) | 0.970 | 0.339 | 0.311 | 0.484 | 0.379 |
+| Isolation Forest (mean of 10 seeds) | 0.862 | 0.067 | 0.048 | 0.075 | 0.059 |
+| SmolLM2 360M | 0.697 | 0.080 | 0.120 | 0.187 | 0.146 |
 
 `uv run python scripts/baselines.py` writes all backbones, also split into 2022 and 2023–24,
 to [`results/baselines.csv`](results/baselines.csv). Follow-up experiments on three backbones

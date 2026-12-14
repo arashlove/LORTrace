@@ -4,7 +4,7 @@
 data:
   repo_id: arashlove/aemo-nem-lor
   repo_type: dataset
-  revision: 81b3eb666934ce71a7e89f9b0adefa6406fa05c8
+  revision: 3cff933b741a8e1cb02518dfe0fa3e247a021601
   local_dir: data
 
 weights:

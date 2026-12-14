@@ -371,16 +371,23 @@ def actual_intervals(notices: list[dict], review: list[dict]) -> pd.DataFrame:
             continue
         start = n['PERIODS'][0][0] if n['PERIODS'] else stated_time(n['TEXT'], issue, r'\bfrom')
         expected = n['PERIODS'][0][1] if n['PERIODS'] else None
+        until = expected or stated_time(n['TEXT'], issue, r'exist until')     # when it is expected to be over
         for region in n['REGIONS']:
             for level in n['LEVELS'][-1:]:
                 same = [ep for ep in open_eps if ep['region'] == region and ep['level'] == level
                         and (ep['ids'] & set(n['REFS']) or issue - ep['START'] < pd.Timedelta('12h'))]
+                # A new declaration that starts after the open one was due to end is a separate LOR,
+                # even if the first has not been cancelled yet (AEMO sometimes cancels late).
+                if same and n['ACTION'] == 'DECLARE' and not n['REFS'] and start and same[-1]['due'] \
+                        and start > same[-1]['due']:
+                    same = []
                 if same:
-                    same[0]['ids'].add(n['NOTICEID'])
-                    same[0]['expected'] = expected or same[0]['expected']
+                    same[-1]['ids'].add(n['NOTICEID'])
+                    same[-1]['expected'] = expected or same[-1]['expected']
+                    same[-1]['due'] = until or same[-1]['due']
                 else:
                     open_eps.append(dict(ids={n['NOTICEID']}, region=region, level=level, START=start or issue,
-                                         expected=expected, until=pd.Timestamp.max))
+                                         expected=expected, due=until, until=pd.Timestamp.max))
     for ep in open_eps:
         n = next(x for x in notices if x['NOTICEID'] == min(ep['ids']))
         if ep['expected'] is None:           # "is forecast to exist until 0730 hrs"

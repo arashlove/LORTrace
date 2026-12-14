@@ -139,7 +139,7 @@ uv run python scripts/reproduce.py --mode rescore --models gemma-3-270m
 ```
 
 This runs preprocess → score → evaluate and should end with `gemma-3-270m  ok`.
-Compare with the released reference metrics (ROC-AUC ≈ 0.686, AP ≈ 0.067):
+Compare with the released reference metrics (ROC-AUC ≈ 0.687, AP ≈ 0.068):
 
 ```bash
 grep -E '"roc_auc"|"average_precision"' \

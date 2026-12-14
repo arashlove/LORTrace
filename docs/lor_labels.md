@@ -29,8 +29,8 @@ We read version 26 of SO_OP_3703 (30 November 2026) and version 3.0 of the guide
   available or demand turned out lower ([Q2 2022][q2] and [Q3 2022][q3], executive
   summaries).
 
-AEMO does not publish a recall or precision figure like ours. The recall (0.635) and
-precision (0.413) in this repository are our own calculation, on one-hour NSW1 windows,
+AEMO does not publish a recall or precision figure like ours. The recall (0.639) and
+precision (0.411) in this repository are our own calculation, on one-hour NSW1 windows,
 using forecasts published at least 60 minutes ahead.
 
 ## Checks
@@ -46,6 +46,12 @@ using forecasts published at least 60 minutes ahead.
 - From January 2022 to March 2023, every NSW day and level that AEMO lists as actual LOR is
   in the labels, and the labels have no others. `tests/test_labels.py` checks this. The
   reports leave out the market suspension (15 to 24 June 2022) from these lists.
+- This check compares days and levels, not hours. It did not catch two separate LOR1 on
+  6 July 2022 (12:30 to 13:30 and 17:30 to 18:00) that earlier versions of the labels had
+  joined into one, because AEMO cancelled the first only after the second (notices 100049,
+  100057, 100058 and 100059). A new declaration that starts after the open LOR was due to
+  end now counts as a separate LOR. In NSW this changed 6 July 2022 (3 evaluation hours,
+  255 to 252) and 16 June 2021 (9 training hours).
 - For the suspension, AEMO gives only counts for NSW: 7 actual LOR2 and 5 actual LOR1. The
   labels have 7 and 6 intervals.
 - Later reports were not checked.
