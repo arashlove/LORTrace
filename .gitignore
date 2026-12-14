@@ -6,6 +6,10 @@ __pycache__/
 .pytest_cache/
 .ipynb_checkpoints/
 
+# The data lives on the Hugging Face Hub (scripts/download_assets.py)
+/data/*
+!/data/README.md
+
 # LoRA adapters live on the Hugging Face Hub (scripts/download_assets.py)
 weights/*
 !weights/README.md

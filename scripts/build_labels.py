@@ -43,6 +43,9 @@ def main() -> None:
                         help="Forecast labels: minutes a forecast must be published ahead (default: %(default)s).")
     args = parser.parse_args()
 
+    if not (RAW / "market_notices").is_dir():
+        parser.error("data/raw/market_notices is missing: run scripts/download_assets.py --only data first")
+
     tables = build_labels(RAW / "market_notices", RAW / "market_notices_2024.csv.gz", args.horizon)
     print(f"{len(tables['actual_intervals.csv'])} actual intervals, {len(tables['forecast_periods.csv'])} forecast "
           f"periods, {len(tables['needs_review.csv'])} notices listed for review")

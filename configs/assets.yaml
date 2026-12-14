@@ -1,10 +1,10 @@
-# Where the LoRA adapters (and a copy of the data) are hosted on the Hugging Face Hub.
-# scripts/download_assets.py reads `weights`. The data is in this repository (data/),
-# so `data` is only used by scripts/upload_assets.py to publish a copy.
+# Where the data and the LoRA adapters are hosted on the Hugging Face Hub.
+# scripts/download_assets.py fetches the pinned revisions into local_dir.
 
 data:
   repo_id: arashlove/aemo-nem-lor
   repo_type: dataset
+  revision: 81b3eb666934ce71a7e89f9b0adefa6406fa05c8
   local_dir: data
 
 weights:

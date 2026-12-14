@@ -1,7 +1,7 @@
 # Running LORTrace on RunPod
 
 Step-by-step guide to reproducing the results on a rented RunPod GPU: download the
-released LoRA adapters from Hugging Face, rescore all fifteen backbones, and
+data and released LoRA adapters from Hugging Face, rescore all fifteen backbones, and
 build the metrics and figures. Every command is run in the pod's terminal.
 
 This uses `--mode rescore`: the released adapters are used as-is, so **no training
@@ -96,7 +96,7 @@ uv run python -c "import torch; print(torch.__version__, torch.cuda.is_available
 
 Expected: `2.8.0+cu128 True NVIDIA A100 80GB PCIe` (or your GPU's name).
 
-## 5. Download the adapters from Hugging Face
+## 5. Download the data and adapters from Hugging Face
 
 ```bash
 uv run python scripts/download_assets.py
@@ -104,12 +104,15 @@ uv run python scripts/download_assets.py
 
 | Asset | Hugging Face repo | Saved to |
 |---|---|---|
+| Data: 5-minute series, market notices and LOR labels, ~58 MB | [`arashlove/aemo-nem-lor`](https://huggingface.co/datasets/arashlove/aemo-nem-lor) | `data/` |
 | LoRA adapters for all 15 backbones, ~1.6 GB | [`arashlove/lortrace-adapters`](https://huggingface.co/arashlove/lortrace-adapters) | `weights/<model>/adapter/` |
 
 Verify:
 
 ```bash
 ls weights/*/adapter/adapter_config.json | wc -l      # 15
+ls data/raw/market_notices/*.zip | wc -l              # 115
+ls data/labels | wc -l                                # 5
 ```
 
 If you get a `401` or "gated repo" error, log in with a read token from

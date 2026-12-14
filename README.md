@@ -25,7 +25,13 @@ uv sync
 uv run python scripts/reproduce.py
 ```
 
-The figures and tables are written to `outputs/figures/`.
+The figures and tables are written to `outputs/figures/`. This uses the released scores in
+`results/`, so it needs no data or adapters. To preprocess the data or rebuild the labels,
+download the [dataset](https://huggingface.co/datasets/arashlove/aemo-nem-lor) (58 MB) first:
+
+```bash
+uv run python scripts/download_assets.py --only data
+```
 
 ## Installation
 
@@ -123,7 +129,7 @@ An optional HTML report with the same figures is in
 
 ```bash
 uv sync --extra gpu
-uv run python scripts/download_assets.py            # adapters from the Hugging Face Hub
+uv run python scripts/download_assets.py            # data + adapters from the Hugging Face Hub
 uv run python scripts/reproduce.py --mode rescore   # all 15 backbones, smallest first
 uv run python scripts/reproduce.py --mode rescore --models gemma-3-270m   # or a subset
 ```
@@ -161,6 +167,7 @@ bf16 on Ampere+ and fp16 on older GPUs (e.g. T4), which can shift scores further
 #### Level 3: Retrain from scratch (GPU, longest)
 
 ```bash
+uv run python scripts/download_assets.py --only data
 uv run python scripts/reproduce.py --mode retrain --models SmolLM2-135M
 ```
 
@@ -171,6 +178,7 @@ GPU memory.
 #### Rebuilding the labels (CPU, minutes)
 
 ```bash
+uv run python scripts/download_assets.py --only data
 uv run python scripts/build_labels.py --check
 ```
 
@@ -218,7 +226,7 @@ git clone https://github.com/arashlove/LORTrace.git && cd LORTrace
 # Environment (Python 3.10 + pinned GPU stack in .venv; the template's own torch is not used)
 uv sync --extra gpu
 
-# Adapters from the Hugging Face Hub (the data is already in the clone)
+# Data and adapters from the Hugging Face Hub
 uv run python scripts/download_assets.py
 
 # Quick check on one small model, then the full run
@@ -271,7 +279,7 @@ and adapters, and add its own configs, scripts and results to this repository.
 ## Repository layout
 
 ```
-├── data/
+├── data/                      # filled by download_assets.py (not in git, except README.md)
 │   ├── raw/                   # NSW1 5-minute series and the published AEMO market notices
 │   └── labels/                # LOR labels built from the notices by scripts/build_labels.py
 ├── configs/

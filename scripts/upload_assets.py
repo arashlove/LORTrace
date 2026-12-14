@@ -42,7 +42,7 @@ def main() -> None:
             folder_path=folder,
             commit_message=f"Upload {key} for the AEMO LLM stress benchmark",
         )
-    print("Done. Pin weights.revision in configs/assets.yaml to the resulting commit hash.")
+    print("Done. Pin the revisions in configs/assets.yaml to the resulting commit hashes.")
 
 
 if __name__ == "__main__":

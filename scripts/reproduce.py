@@ -125,6 +125,12 @@ def process_model(model: str, mode: str, force: bool) -> str:
         if err:
             return err
     else:
+        err = None if processed_ready() else require(
+            ROOT / "data" / "labels" / "Actual_LOR_Final.csv.xz",
+            "run scripts/download_assets.py --only data",
+        )
+        if err:
+            return err
         if not processed_ready() and not run("preprocess", "preprocess.py", cfg_arg):
             return "preprocess failed"
         if mode == "rescore":

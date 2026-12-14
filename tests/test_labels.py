@@ -71,6 +71,8 @@ AEMO_NSW_DAYS = {
 @pytest.mark.parametrize("level", [1, 2])
 def test_released_labels_match_aemo_quarterly_reports(level):
     path = Path(__file__).resolve().parents[1] / "data" / "labels" / "actual_intervals.csv"
+    if not path.is_file():
+        pytest.skip("data not downloaded: run scripts/download_assets.py --only data")
     a = pd.read_csv(path, parse_dates=["START"])
     a = a[(a.REGIONID == "NSW1") & (a.LEVEL == level) & (a.START >= "2022-01-01") & (a.START < "2023-04-01")]
     days = a.START.dt.strftime("%Y-%m-%d")
