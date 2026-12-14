@@ -93,7 +93,22 @@ For reference, AEMO's own forecast (published at least 60 minutes ahead) covers 
 the 255 Actual LOR windows: recall 0.635, precision 0.413, from 392 flagged windows. It is
 a different task: AEMO predicts ahead using its reserve projections, while the models score
 how unusual the recorded hour is and never see LOR labels.
-[`docs/lor_labels.md`](docs/lor_labels.md) gives the AEMO documents behind this baseline
+
+Two simple baselines on the same windows. Precision, recall and F1 flag the 392 highest
+scores, the same number as the AEMO forecast:
+
+| Method | ROC-AUC | AP | Precision | Recall | F1 |
+|---|---|---|---|---|---|
+| AEMO forecast | – | – | 0.413 | 0.635 | 0.501 |
+| Lowest surplus (availability − demand) | 0.968 | 0.336 | 0.311 | 0.478 | 0.377 |
+| Isolation Forest (mean of 10 seeds) | 0.860 | 0.067 | 0.048 | 0.075 | 0.059 |
+| SmolLM2 360M | 0.696 | 0.080 | 0.120 | 0.184 | 0.145 |
+
+`uv run python scripts/baselines.py` writes all backbones, also split into 2022 and 2023–24,
+to [`results/baselines.csv`](results/baselines.csv). Follow-up experiments on three backbones
+are described in [`docs/experiments.md`](docs/experiments.md).
+
+[`docs/lor_labels.md`](docs/lor_labels.md) gives the AEMO documents behind the LOR labels
 and how the labels were checked.
 
 ### Reproducing the results
@@ -289,10 +304,10 @@ and adapters, and add its own configs, scripts and results to this repository.
 ├── src/lortrace/
 │   ├── labels.py              # market notices -> LOR labels
 │   └── benchmark/             # detection pipeline: preprocessing, serialization, training, scoring, evaluation
-├── scripts/                   # reproduce.py, build_labels.py, make_figures.py, download_assets.py and the stage CLIs
+├── scripts/                   # reproduce.py, baselines.py, experiments.py, build_labels.py, make_figures.py, download_assets.py and the stage CLIs
 ├── results/<model>/           # released reference scores + metrics
 ├── report/results.qmd         # optional HTML report (same figures as scripts/make_figures.py)
-├── docs/                      # LOR label sources and checks; RunPod guide
+├── docs/                      # LOR label sources and checks; follow-up experiments; RunPod guide
 ├── notebooks/                 # how the raw files were collected from AEMO (not needed to reproduce)
 ├── weights/                   # weights/<model>/adapter/ is filled by download_assets.py
 ├── outputs/                   # everything the scripts generate (not in git)

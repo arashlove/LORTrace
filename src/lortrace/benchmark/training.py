@@ -56,6 +56,16 @@ def _select_training_windows(cfg: Config, split: dict[str, np.ndarray]) -> np.nd
 
     rng = np.random.default_rng(cfg.seed)
     max_windows = int(cfg.training.max_train_windows)
+    if getattr(cfg.training, "keep_unsupervised_sample", False):
+        # Draw the unsupervised sample, then swap only its excluded windows, so a
+        # semi-supervised run differs from the unsupervised one in nothing else.
+        if not 0 < max_windows < n:
+            raise ValueError("keep_unsupervised_sample needs 0 < max_train_windows < number of windows")
+        sample = np.sort(rng.choice(n, size=max_windows, replace=False))
+        excluded = ~np.isin(sample, eligible)
+        spare = np.setdiff1d(eligible, sample)
+        sample[excluded] = rng.choice(spare, size=int(excluded.sum()), replace=False)
+        return sample
     if max_windows > 0 and len(eligible) > max_windows:
         eligible = rng.choice(eligible, size=max_windows, replace=False)
         eligible.sort()
