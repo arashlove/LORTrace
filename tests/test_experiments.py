@@ -6,6 +6,7 @@ import sys
 from pathlib import Path
 
 import numpy as np
+import pandas as pd
 import pytest
 
 from lortrace.benchmark import baselines as bl
@@ -57,3 +58,21 @@ def test_experiment_configs_change_only_what_they_should(model):
         for key in set(control) - {"artifacts"}:
             changed = {"no-gap": "features", "no-lor": "training"}.get(name)
             assert (cfg[key] != control[key]) == (key == changed), (name, key)
+
+
+def test_report_uses_the_current_labels_not_the_saved_ones(tmp_path, monkeypatch):
+    model, out = "SmolLM2-360M", tmp_path / "tables"
+    end_ts, scores = np.arange(1, 7), np.array([6.0, 5, 4, 3, 2, 1])
+    current, saved, forecast = np.array([1, 1, 0, 0, 0, 0]), np.array([0, 0, 0, 0, 1, 1]), np.array([1, 0, 0, 0, 0, 1])
+    released, run = tmp_path / "results" / model, tmp_path / ex.OUT / "control" / model / "scores"
+    released.mkdir(parents=True)
+    run.mkdir(parents=True)
+    order = np.array([3, 0, 5, 1, 4, 2])  # rows are matched on time, not on position
+    np.savez(released / "val_test_scores.npz", end_ts=end_ts[order], actual_sev=current[order],
+             forecast_sev=forecast[order])
+    np.savez(run / "val_scores.npz", end_ts=end_ts, scores=scores, actual_sev=saved, forecast_sev=forecast)
+    monkeypatch.setattr(ex, "ROOT", tmp_path)
+    ex.report(["control", "longer"], [model], "val", str(out))
+    table = pd.read_csv(out / "summary_val.csv")
+    assert len(table) == 1
+    assert (table.roc_auc[0], table.lor_hours[0], table.hits[0]) == (1.0, 2, 2)

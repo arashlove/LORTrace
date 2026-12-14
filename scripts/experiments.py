@@ -8,8 +8,8 @@
   no-lor    Retrained on the same windows, except that those within an hour of an Actual
             LOR are swapped for normal ones. This uses labels, so it is semi-supervised.
 
-Everything is written to outputs/experiments/<experiment>/<model>/. Nothing in results/ or
-weights/ is changed. 2022 is scored first, for making choices; score 2023-24 once, at the end.
+Everything is written to outputs/experiments/<experiment>/<model>/. Nothing in weights/ or in
+the main results is changed; the final tables are in results/experiments/. 2022 is scored first, for making choices; score 2023-24 once, at the end.
 Interrupted runs resume when the same command is run again.
 
 Examples:
@@ -19,6 +19,7 @@ Examples:
     uv run python scripts/experiments.py report
     uv run python scripts/experiments.py run --split test       # final check
     uv run python scripts/experiments.py report --split test
+    uv run python scripts/experiments.py report --out results/experiments   # final tables
 """
 
 from __future__ import annotations
@@ -39,6 +40,7 @@ from lortrace.benchmark import baselines as bl  # noqa: E402
 
 MODELS = ["SmolLM2-360M", "gemma-3-270m", "Qwen2.5-0.5B"]
 EXPERIMENTS = ["features", "control", "no-gap", "no-lor"]
+EXTRA = ["longer"]  # run by hand (docs/experiments.md); reported when its scores exist
 GAP = "curtailment_gap"
 OUT = "outputs/experiments"
 
@@ -95,7 +97,16 @@ def run(experiment: str, model: str, split: str) -> None:
     step("score.py", *config, "--split", split)
 
 
-def report(experiments: list[str], models: list[str], split: str) -> None:
+def current_labels(model: str, end_ts: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+    """Actual and Forecast LOR of these windows from results/, not those saved when scoring ran."""
+    with np.load(ROOT / "results" / model / "val_test_scores.npz") as z:
+        rows = pd.Index(z["end_ts"]).get_indexer(end_ts)
+        if (rows < 0).any():
+            raise SystemExit(f"{model}: scores and released windows do not line up")
+        return z["actual_sev"][rows] > 0, z["forecast_sev"][rows] > 0
+
+
+def report(experiments: list[str], models: list[str], split: str, out: str = OUT) -> None:
     summary, features = [], []
     for model in models:
         for experiment in experiments:
@@ -108,7 +119,8 @@ def report(experiments: list[str], models: list[str], split: str) -> None:
             if np.isnan(s["scores"]).any():
                 print(f"{experiment}/{model}: scoring not finished, skipped")
                 continue
-            positive, n = s["actual_sev"] > 0, int((s["forecast_sev"] > 0).sum())
+            positive, forecast = current_labels(model, s["end_ts"])
+            n = int(forecast.sum())
             scores = {experiment: s["scores"]}
             if experiment == "features":
                 cfg = yaml.safe_load((folder / "config.yaml").read_text(encoding="utf-8"))
@@ -126,13 +138,14 @@ def report(experiments: list[str], models: list[str], split: str) -> None:
                         "share_false_alarms": part[false_alarm].sum() / s["scores"][false_alarm].sum(),
                     })
             for name, value in scores.items():
-                summary.append({"model": model, "run": name, **bl.score_metrics(value, positive, n)})
+                summary.append({"model": model, "run": name, "lor_hours": int(positive.sum()), **bl.score_metrics(value, positive, n)})
     if not summary:
         raise SystemExit(f"No finished {split} scores in {OUT}/.")
     for name, rows in (("summary", summary), ("features", features)):
         if rows:
             table = pd.DataFrame(rows)
-            path = ROOT / OUT / f"{name}_{split}.csv"
+            path = ROOT / out / f"{name}_{split}.csv"
+            path.parent.mkdir(parents=True, exist_ok=True)
             table.to_csv(path, index=False, float_format="%.4f", lineterminator="\n")
             print(f"\n{table.to_string(index=False, float_format='%.3f')}\nwrote {path.relative_to(ROOT).as_posix()}")
 
@@ -140,18 +153,19 @@ def report(experiments: list[str], models: list[str], split: str) -> None:
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("action", choices=["prepare", "run", "report"])
-    parser.add_argument("--experiments", nargs="+", choices=EXPERIMENTS, default=EXPERIMENTS)
+    parser.add_argument("--experiments", nargs="+", choices=EXPERIMENTS, help="Default: all.")
     parser.add_argument("--models", nargs="+", choices=MODELS, default=MODELS)
     parser.add_argument("--split", choices=["val", "test"], default="val", help="val = 2022, test = 2023 to July 2024.")
+    parser.add_argument("--out", default=OUT, help=f"report: folder for the tables (default: {OUT}).")
     args = parser.parse_args()
     if args.action == "report":
-        report(args.experiments, args.models, args.split)
+        report(args.experiments or EXPERIMENTS + EXTRA, args.models, args.split, args.out)
         return
     if args.action == "prepare":
         for experiment in ("control", "no-gap"):  # the two versions of the windows
             preprocess(*write_config(experiment, MODELS[0]))
         return
-    for experiment in args.experiments:
+    for experiment in args.experiments or EXPERIMENTS:
         for model in args.models:
             run(experiment, model, args.split)
     print(f"\nDone. Next: scripts/experiments.py report --split {args.split}")
