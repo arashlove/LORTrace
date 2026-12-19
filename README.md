@@ -107,7 +107,9 @@ scores, the same number as the AEMO forecast:
 `uv run python scripts/baselines.py` writes all backbones, also split into 2022 and 2023–24,
 to [`results/baselines.csv`](results/baselines.csv). Follow-up experiments on three backbones
 are described in [`docs/experiments.md`](docs/experiments.md), with their tables in
-[`results/experiments/`](results/experiments).
+[`results/experiments/`](results/experiments). [`docs/hidden_states.md`](docs/hidden_states.md)
+compares the hidden states of six backbones, and [`docs/jev.md`](docs/jev.md) asks
+instruct models directly whether an hour is a Lack of Reserve.
 
 [`docs/lor_labels.md`](docs/lor_labels.md) gives the AEMO documents behind the LOR labels
 and how the labels were checked.
