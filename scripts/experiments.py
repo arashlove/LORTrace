@@ -146,7 +146,7 @@ def report(experiments: list[str], models: list[str], split: str, out: str = OUT
             table = pd.DataFrame(rows)
             path = ROOT / out / f"{name}_{split}.csv"
             path.parent.mkdir(parents=True, exist_ok=True)
-            table.to_csv(path, index=False, float_format="%.4f", lineterminator="\n")
+            table.to_csv(path, index=False, float_format="%.6f", lineterminator="\n")
             print(f"\n{table.to_string(index=False, float_format='%.3f')}\nwrote {path.relative_to(ROOT).as_posix()}")
 
 

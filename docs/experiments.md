@@ -36,6 +36,13 @@ training (`no-lor`) changes ROC-AUC by at most 0.01, and `longer` is slightly wo
 The curtailment gap was identified as a problem using the labels of both periods, so 2023 to July
 2024 is not a fully untouched test of that choice.
 
+Figures for the score without the gap (CPU only), written to `outputs/figures/` as `fig6` to `fig8`.
+`fig6` also needs `data/` and the scores in `outputs/experiments/features/`:
+
+```bash
+uv run python scripts/make_experiment_figures.py
+```
+
 `report` takes the labels from `results/`, not from the score files: the models were scored just
 before one LOR on 6 July 2022 was corrected, so the files hold 112 LOR hours for 2022 instead of 109.
 
