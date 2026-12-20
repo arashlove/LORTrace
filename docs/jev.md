@@ -38,6 +38,13 @@ flag. Neither sees the date, so a model cannot recall events such as June 2022.
 Real units are used because z-scores mean nothing to a model that was not fine-tuned on
 them. The input is therefore not identical to LORTrace's; say so when comparing.
 
+## Without the curtailment gap
+
+`--without curtailment_gap` leaves the gap's line out of the prompt; the other seven features
+are unchanged. The scores go to a separate file, and `report` lists both versions and the rank
+correlation between them. JEV gives one answer for the whole hour, so the gap cannot be left
+out of the score afterwards as in [`experiments.md`](experiments.md).
+
 ## Models
 
 | Name | Checkpoint |
@@ -54,6 +61,7 @@ model to do worse than the 7B one.
 ```
 uv run python scripts/jev.py run --models Qwen2.5-0.5B-Instruct --limit 200   # quick check
 uv run python scripts/jev.py run            # both models, 2022
+uv run python scripts/jev.py run --models Qwen2.5-7B-Instruct --without curtailment_gap
 uv run python scripts/jev.py report         # look at 2022 only
 uv run python scripts/jev.py run --split test      # once, at the end
 uv run python scripts/jev.py report --split test

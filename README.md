@@ -110,6 +110,9 @@ are described in [`docs/experiments.md`](docs/experiments.md), with their tables
 [`results/experiments/`](results/experiments). [`docs/hidden_states.md`](docs/hidden_states.md)
 compares the hidden states of six backbones, and [`docs/jev.md`](docs/jev.md) asks
 instruct models directly whether an hour is a Lack of Reserve.
+[`docs/remove_shortage.md`](docs/remove_shortage.md) tests whether the score uses the shortage
+information in the hidden states. [`docs/learn_lor.md`](docs/learn_lor.md) trains on the LOR
+labels and warns of an LOR hours ahead.
 
 [`docs/lor_labels.md`](docs/lor_labels.md) gives the AEMO documents behind the LOR labels
 and how the labels were checked.

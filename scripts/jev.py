@@ -18,6 +18,7 @@ Examples:
     uv run python scripts/jev.py run                    # both models, 2022
     uv run python scripts/jev.py report
     uv run python scripts/jev.py show --index 0         # print one prompt, to read what the model sees
+    uv run python scripts/jev.py run --without curtailment_gap     # leave a feature out of the prompt
     uv run python scripts/jev.py run --split test       # final check
     uv run python scripts/jev.py report --split test
 """
@@ -55,9 +56,16 @@ def windows(split: str):
     return load_split(cfg, split), load_manifest(cfg)
 
 
-def user_messages(data, manifest, i: int) -> list[str]:
+def variant(without: list[str]) -> str:
+    """Part of the file name that says which features the prompt leaves out."""
+    return "".join(f"_without_{name}" for name in sorted(set(without)))
+
+
+def user_messages(data, manifest, i: int, without: list[str] = ()) -> list[str]:
     names = manifest["per_step_features"]
     values = jev.real_units(data["X"][i], names, manifest["scaling"])
+    kept = [j for j, name in enumerate(names) if name not in without]
+    names, values = [names[j] for j in kept], values[:, kept]
     state = jev.state_text(values, names, data["Wf"][i], manifest["window_features"])
     return [jev.prompt(state, order) for order in jev.ORDERS]
 
@@ -66,7 +74,7 @@ def show(args) -> None:
     data, manifest = windows(args.split)
     i = args.index
     print(f"# hour ending {jev.hour_ending(int(data['end_ts'][i]))} (the date is not shown to the model)\n")
-    print(user_messages(data, manifest, i)[0])
+    print(user_messages(data, manifest, i, args.without)[0])
     print(f"\n# assistant turn is prefilled with: {jev.PREFILL!r}")
 
 
@@ -82,7 +90,7 @@ def answer_ids(tokenizer, text: str) -> tuple[list[int], list[list[int]]]:
     return base, answers
 
 
-def score_model(name: str, split: str, limit: int | None) -> None:
+def score_model(name: str, split: str, limit: int | None, without: list[str] = ()) -> None:
     import os
 
     os.environ.setdefault("TORCHDYNAMO_DISABLE", "1")
@@ -93,7 +101,8 @@ def score_model(name: str, split: str, limit: int | None) -> None:
 
     data, manifest = windows(split)
     n = len(data["X"]) if limit is None else min(limit, len(data["X"]))
-    path = OUT / name / f"{split}_scores.npz" if limit is None else OUT / name / f"{split}_first{n}_scores.npz"
+    first = "" if limit is None else f"_first{n}"
+    path = OUT / name / f"{split}{variant(without)}{first}_scores.npz"
     logp = np.full((n, len(jev.ORDERS), len(jev.OPTIONS)), np.nan)
     if path.is_file():
         with np.load(path) as z:
@@ -117,7 +126,7 @@ def score_model(name: str, split: str, limit: int | None) -> None:
                  actual_sev=data["actual_sev"][:n], forecast_sev=data["forecast_sev"][:n])
 
     for count, i in enumerate(tqdm(todo, desc=f"{name} {split}", unit="hour"), 1):
-        for o, message in enumerate(user_messages(data, manifest, i)):
+        for o, message in enumerate(user_messages(data, manifest, i, without)):
             text = tokenizer.apply_chat_template([{"role": "user", "content": message}],
                                                  tokenize=False, add_generation_prompt=True) + jev.PREFILL
             base, answers = answer_ids(tokenizer, text)
@@ -142,7 +151,7 @@ def score_model(name: str, split: str, limit: int | None) -> None:
 
 def run(args) -> None:
     for name in args.models:
-        score_model(name, args.split, args.limit)
+        score_model(name, args.split, args.limit, args.without)
 
 
 def labels(end_ts: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
@@ -155,25 +164,33 @@ def labels(end_ts: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
 
 
 def report(args) -> None:
-    rows = []
+    rows, full = [], {}
     for name in MODELS:
-        path = OUT / name / f"{args.split}_scores.npz"
-        if not path.is_file():
-            continue
-        with np.load(path) as z:
-            scores, end_ts, logp = z["scores"], z["end_ts"], z["logp"]
-        if np.isnan(scores).any():
-            print(f"{name}: {np.isnan(scores).sum()} hours not scored yet, skipped")
-            continue
-        sev, forecast = labels(end_ts)
-        positive, n_alarms = sev > 0, int(forecast.sum())
-        flagged = bl.flag_top(scores, n_alarms)
-        p_first = np.exp(logp[:, :, 0] - np.logaddexp(logp[:, :, 0], logp[:, :, 1]))
-        rows.append({"period": PERIODS.get(args.split, args.split), "method": f"JEV {name}",
-                     **bl.score_metrics(scores, positive, n_alarms),
-                     "lor1_hits": int((flagged & (sev == 1)).sum()), "lor2_hits": int((flagged & (sev == 2)).sum()),
-                     "mean_p_lor": float(scores.mean()),
-                     "p_first_option": float(p_first.mean())})  # far from 0.5 = the model leans on order
+        # The full prompt first, then the prompts with a feature left out.
+        for path in [OUT / name / f"{args.split}_scores.npz",
+                     *sorted((OUT / name).glob(f"{args.split}_without_*_scores.npz"))]:
+            if not path.is_file() or "_first" in path.stem:
+                continue
+            left_out = path.stem[len(args.split):-len("_scores")].replace("_without_", " without ")
+            with np.load(path) as z:
+                scores, end_ts, logp = z["scores"], z["end_ts"], z["logp"]
+            if np.isnan(scores).any():
+                print(f"{name}{left_out}: {np.isnan(scores).sum()} hours not scored yet, skipped")
+                continue
+            sev, forecast = labels(end_ts)
+            positive, n_alarms = sev > 0, int(forecast.sum())
+            flagged = bl.flag_top(scores, n_alarms)
+            p_first = np.exp(logp[:, :, 0] - np.logaddexp(logp[:, :, 0], logp[:, :, 1]))
+            if not left_out:
+                full[name] = scores
+            same = pd.Series(scores).corr(pd.Series(full[name]), method="spearman") if name in full else np.nan
+            rows.append({"period": PERIODS.get(args.split, args.split), "method": f"JEV {name}{left_out}",
+                         **bl.score_metrics(scores, positive, n_alarms),
+                         "lor1_hits": int((flagged & (sev == 1)).sum()),
+                         "lor2_hits": int((flagged & (sev == 2)).sum()),
+                         "mean_p_lor": float(scores.mean()),
+                         "p_first_option": float(p_first.mean()),  # far from 0.5 = the model leans on order
+                         "rank_corr_with_full": float(same)})
     if not rows:
         raise SystemExit(f"no finished JEV scores for {args.split} in {OUT}")
     table = pd.DataFrame(rows)
@@ -184,7 +201,7 @@ def report(args) -> None:
               ref.method.isin(["AEMO forecast", "Lowest surplus", "Isolation Forest", "SmolLM2 360M"])]
     cols = ["method", "roc_auc", "average_precision", "alarms", "hits", "precision", "recall"]
     print(pd.concat([ref[cols], table[cols]]).to_string(index=False, float_format="%.3f"))
-    print(table[["method", "lor1_hits", "lor2_hits", "mean_p_lor", "p_first_option"]].to_string(index=False, float_format="%.3f"))
+    print(table[["method", "lor1_hits", "lor2_hits", "mean_p_lor", "p_first_option", "rank_corr_with_full"]].to_string(index=False, float_format="%.3f"))
     print(f"wrote {out}")
 
 
@@ -200,6 +217,9 @@ def main() -> None:
     p = sub.add_parser("show", help="Print the prompt of one hour.")
     p.add_argument("--split", default="val", choices=["val", "test"])
     p.add_argument("--index", type=int, default=0)
+    for p in (sub.choices["run"], sub.choices["show"]):
+        p.add_argument("--without", nargs="+", default=[], choices=list(jev.LABELS), metavar="FEATURE",
+                       help="Leave features out of the prompt (separate file).")
     args = parser.parse_args()
     {"run": run, "report": report, "show": show}[args.command](args)
 

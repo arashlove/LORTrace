@@ -1,4 +1,6 @@
+import importlib.util
 import re
+from pathlib import Path
 
 import numpy as np
 import pytest
@@ -46,3 +48,21 @@ def test_lor_probability_follows_the_option_not_its_position():
 def test_lor_probability_normalises_over_the_options_only():
     small = np.log([[0.02, 0.06], [0.06, 0.02]])  # most mass went to other tokens
     assert jev.lor_probability(small[None])[0] == pytest.approx(0.75)
+
+
+def test_a_feature_can_be_left_out_of_the_prompt():
+    path = Path(__file__).resolve().parents[1] / "scripts" / "jev.py"
+    spec = importlib.util.spec_from_file_location("jev_script", path)
+    script = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(script)
+    names = [*NAMES, "curtailment_gap"]
+    manifest = {"per_step_features": names, "scaling": {**SCALING, "curtailment_gap": [50.0, 10.0]},
+                "window_features": WINDOW_NAMES}
+    data = {"X": np.zeros((1, 12, 4)), "Wf": np.array([[18, 1, 6, 0]])}
+    full = script.user_messages(data, manifest, 0)
+    less = script.user_messages(data, manifest, 0, ["curtailment_gap"])
+    for a, b in zip(full, less):
+        gone = [line for line in a.splitlines() if line not in b.splitlines()]
+        assert len(gone) == 1 and gone[0].startswith("- wind and solar available but not dispatched")
+        assert [line for line in a.splitlines() if line not in gone] == b.splitlines()
+    assert script.variant([]) == "" and script.variant(["curtailment_gap"]) == "_without_curtailment_gap"
