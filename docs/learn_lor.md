@@ -33,6 +33,34 @@ uv run python scripts/learn_lor.py report
 `extract` and `finetune` can be started again: hours already read and adapters already trained are
 kept.
 
+## Two checks on the hidden-state result
+
+The hidden states find far more LOR hours than the likelihood score, but that comparison has two
+gaps. Both checks use the same training hours, classifier and choice on 2021 as `probe`.
+
+**1. The hidden states were shown the labels, the likelihood score was not.** `likelihood` trains
+the classifier on the model's own score, in three forms: the score of each feature, the score of
+each feature at each 5-minute step, and the latter with hour, weekday and month. If these stay well
+below the hidden states, the score loses information that the model has. If they catch up, the
+labels made the difference, not the hidden states.
+
+**2. The hidden states may only pass on the input numbers.** `--weights random` builds the same
+architecture with weights that were never trained; `--weights base` is the model before our
+fine-tuning. If `random` does as well, the result does not come from what the model learned.
+
+`report` ends with a table of the hidden states against each of these, with 95% intervals.
+
+```bash
+uv run python scripts/learn_lor.py likelihood --models SmolLM2-360M --batch 16
+for w in random base; do
+  uv run python scripts/learn_lor.py extract --models SmolLM2-360M --weights $w --batch 16
+  uv run python scripts/learn_lor.py probe --models SmolLM2-360M --weights $w
+done
+uv run python scripts/learn_lor.py report
+```
+
+`--init-seed` gives other random weights.
+
 ## Warning before the hour: `scripts/jepa.py`
 
 These models see only hours that are over, so this is a real forecast. From the last 48 hours they

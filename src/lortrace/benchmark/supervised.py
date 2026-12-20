@@ -31,10 +31,15 @@ def training_sample(lor: np.ndarray, n_normal: int, seed: int) -> np.ndarray:
 def window_features(data: dict[str, np.ndarray]) -> np.ndarray:
     """The hour's numbers without an LLM: minimum, maximum, mean, last and change of each
     feature, plus hour of day, weekday and month."""
-    X, W = data["X"], data["Wf"]
+    X = data["X"]
+    return np.hstack([X.min(1), X.max(1), X.mean(1), X[:, -1], X[:, -1] - X[:, 0], clock_features(data)])
+
+
+def clock_features(data: dict[str, np.ndarray]) -> np.ndarray:
+    """Hour of day and month as circles, and the weekday."""
+    W = data["Wf"]
     hour, month = 2 * np.pi * W[:, :1] / 24, 2 * np.pi * W[:, 2:3] / 12
-    return np.hstack([X.min(1), X.max(1), X.mean(1), X[:, -1], X[:, -1] - X[:, 0],
-                      np.sin(hour), np.cos(hour), np.sin(month), np.cos(month), W[:, 1:2]])
+    return np.hstack([np.sin(hour), np.cos(hour), np.sin(month), np.cos(month), W[:, 1:2]])
 
 
 def logistic(C: float, n_components: int | None = None):

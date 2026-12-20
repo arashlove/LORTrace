@@ -148,3 +148,16 @@ def test_a_tiny_jepa_learns_an_event_with_a_warning_sign():
     with torch.no_grad():
         p = 1 - head(h).exp()
     assert p[y[t, 0] == 1, 0].median() > p[y[t, 0] == 0, 0].median() + 0.3
+
+
+def test_every_value_token_gets_the_cell_of_its_feature_and_step():
+    # Two steps of two features in the order (1, 0), then two window fields; 0 in the mask is a name.
+    mask = np.array([0, 1, 1, 0, 1, 0, 1, 0, 1, 1, 0, 1, 1, 0, 1])
+    cols = np.array([-1, 1, 1, -1, 0, -1, 1, -1, 0, 0, -1, -1, -1, -1, -1])
+    cells = script("learn_lor").cell_numbers(mask, cols, n_features=2, steps=2)
+    assert cells.tolist() == [-1, 2, 2, -1, 0, -1, 3, -1, 1, 1, -1, 4, 4, -1, 5]
+
+
+def test_window_features_end_with_the_clock():
+    data = {"X": np.zeros((2, 12, 8)), "Wf": np.array([[6, 2, 3, 0], [18, 4, 12, 1]])}
+    assert np.array_equal(sv.window_features(data)[:, -5:], sv.clock_features(data))

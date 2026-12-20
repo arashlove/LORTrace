@@ -9,10 +9,16 @@ three ways, so that it is clear what the language model adds:
              after 25, 50, 75 and 100% of the layers (GPU). Resumes when run again.
   probe      A logistic regression on those hidden states, alone and together with the hour's
              numbers (CPU). The depth and the penalty are chosen on 2021.
+  likelihood Check 1: the same classifier on the model's own likelihood score, split by feature and
+             by 5-minute step, so that the score gets the labels too (GPU, then CPU).
   finetune   Continue training the adapter itself to tell LOR hours from other hours (GPU).
   report     Every method on the same hours, with as many alarms as the AEMO forecast (CPU).
 
-`simple` and `probe` learn from the same sample: all LOR hours of 2015-2021 and --normal other
+Check 2 is `extract` and `probe` with --weights: `random` is the same architecture with weights that
+were never trained, `base` is the model before our fine-tuning. If `random` does as well as the
+released model, the hidden states only pass on the input numbers.
+
+`simple`, `probe` and `likelihood` learn from the same sample: all LOR hours of 2015-2021 and --normal other
 hours at random. Nothing is chosen on 2022. Look at 2022 first (--split val, the default);
 score 2023 to July 2024 (--split test) once, at the end.
 
@@ -25,6 +31,9 @@ Examples:
     uv run python scripts/learn_lor.py extract --models SmolLM2-360M Qwen2.5-7B --batch 16
     uv run python scripts/learn_lor.py probe --models SmolLM2-360M Qwen2.5-7B
     uv run python scripts/learn_lor.py finetune --models SmolLM2-360M Qwen2.5-7B
+    uv run python scripts/learn_lor.py likelihood --models SmolLM2-360M --batch 16
+    uv run python scripts/learn_lor.py extract --models SmolLM2-360M --weights random --batch 16
+    uv run python scripts/learn_lor.py probe --models SmolLM2-360M --weights random
     uv run python scripts/learn_lor.py report
 """
 
@@ -110,12 +119,31 @@ def simple(args) -> None:
 # --------------------------------------------------------------------------- language model
 
 
-def load_backbone(name: str, training: bool = False):
-    """The released adapter without its output layer, its tokenizer and the scoring text format."""
+def variant(args) -> str:
+    """What the names of files and methods add for other weights than the released ones."""
+    return {"released": "", "base": " not fine-tuned", "random": f" random weights {args.init_seed}"}[args.weights]
+
+
+def random_model(cfg, adapter: Path, init_seed: int):
+    """The model's architecture with fresh, untrained weights, and the released tokenizer."""
+    import torch
+    import unsloth  # noqa: F401  (first: it works around a torchao version that this PyTorch cannot import)
+    from transformers import AutoConfig, AutoModelForCausalLM, AutoTokenizer
+
+    config = AutoConfig.from_pretrained(cfg.model.name)
+    if hasattr(config, "quantization_config"):
+        del config.quantization_config  # the released base is stored in 4 bits; there is nothing to load here
+    torch.manual_seed(init_seed)
+    dtype = torch.bfloat16 if torch.cuda.is_bf16_supported() else torch.float16
+    with torch.device("cuda"):
+        model = AutoModelForCausalLM.from_config(config, torch_dtype=dtype)
+    return model.eval(), AutoTokenizer.from_pretrained(adapter)
+
+
+def load_backbone(name: str, training: bool = False, weights: str = "released", init_seed: int = 0):
+    """The released adapter (or other weights), its body, its layers, tokenizer and text format."""
     os.environ.setdefault("TORCHDYNAMO_DISABLE", "1")
     os.environ.setdefault("TORCH_COMPILE_DISABLE", "1")
-    from unsloth import FastLanguageModel
-
     from lortrace.benchmark.preprocessing import load_manifest
     from lortrace.benchmark.serialization import resolve_text_tokenizer, serializer_from_manifest
 
@@ -123,10 +151,15 @@ def load_backbone(name: str, training: bool = False):
     adapter = ROOT / "weights" / name / "adapter"
     if not (adapter / "adapter_config.json").is_file():
         raise SystemExit(f"missing adapter: run scripts/download_assets.py --only weights --models {name}")
-    model, tokenizer = FastLanguageModel.from_pretrained(
-        model_name=str(adapter), max_seq_length=cfg.model.max_seq_length, dtype=cfg.model.dtype,
-        load_in_4bit=cfg.model.load_in_4bit)
-    (FastLanguageModel.for_training if training else FastLanguageModel.for_inference)(model)
+    if weights == "random":
+        model, tokenizer = random_model(cfg, adapter, init_seed)
+    else:
+        from unsloth import FastLanguageModel
+
+        model, tokenizer = FastLanguageModel.from_pretrained(
+            model_name=str(adapter) if weights == "released" else cfg.model.name,
+            max_seq_length=cfg.model.max_seq_length, dtype=cfg.model.dtype, load_in_4bit=cfg.model.load_in_4bit)
+        (FastLanguageModel.for_training if training else FastLanguageModel.for_inference)(model)
     layers = hs.decoder_layers(model)
     # The module that owns the layers returns hidden states and skips the vocabulary output.
     body = next(m for m in model.modules() if getattr(m, "layers", None) is layers)
@@ -150,13 +183,14 @@ def pool(hidden, value):
     return (hidden.float() * weight).sum(1) / weight.sum(1)
 
 
-def extract_one(name: str, split: str, data, rows: np.ndarray, batch: int, limit: int | None) -> None:
+def extract_one(name: str, split: str, data, rows: np.ndarray, args) -> None:
     import torch
     from tqdm import tqdm
 
+    limit, batch, label = args.limit, args.batch, name + variant(args)
     if limit is not None:
         rows = rows[:limit]
-    folder = OUT / "states" / name
+    folder = OUT / "states" / label
     folder.mkdir(parents=True, exist_ok=True)
     tag = split if limit is None else f"{split}_first{limit}"
     path, meta = folder / f"{tag}.npy", folder / f"{tag}.npz"
@@ -167,10 +201,10 @@ def extract_one(name: str, split: str, data, rows: np.ndarray, batch: int, limit
                 raise SystemExit(f"{path} was made with another sample; delete it")
             done = z["done"]
     if done.all():
-        print(f"{name} {split}: done -> {path}")
+        print(f"{label} {split}: done -> {path}")
         return
 
-    cfg, model, body, layers, tokenizer, serializer = load_backbone(name)
+    cfg, model, body, layers, tokenizer, serializer = load_backbone(name, False, args.weights, args.init_seed)
     device = next(model.parameters()).device
     perm = serializer.random_permutation(np.random.default_rng(cfg.seed))  # the order scoring uses
     state: dict = {}
@@ -191,7 +225,7 @@ def extract_one(name: str, split: str, data, rows: np.ndarray, batch: int, limit
 
     todo = np.flatnonzero(~done)
     try:
-        bar = tqdm(total=len(todo), desc=f"{name} {split}", unit="win")
+        bar = tqdm(total=len(todo), desc=f"{label} {split}", unit="win")
         for count, start in enumerate(range(0, len(todo), batch), 1):
             some = todo[start : start + batch]
             ids, attention, state["value"] = to_batch(
@@ -215,7 +249,7 @@ def extract_one(name: str, split: str, data, rows: np.ndarray, batch: int, limit
             h.remove()
         if states is not None:
             save()
-    print(f"{name} {split}: {states.shape} -> {path}")
+    print(f"{label} {split}: {states.shape} -> {path}")
 
 
 def free_gpu() -> None:
@@ -230,9 +264,9 @@ def free_gpu() -> None:
 def extract(args) -> None:
     train, data = load("train"), load(args.split)
     for name in args.models:
-        extract_one(name, "train", train, training_rows(train, args), args.batch, args.limit)
+        extract_one(name, "train", train, training_rows(train, args), args)
         free_gpu()
-        extract_one(name, args.split, data, np.arange(len(data["X"])), args.batch, args.limit)
+        extract_one(name, args.split, data, np.arange(len(data["X"])), args)
         free_gpu()
 
 
@@ -253,7 +287,7 @@ def probe(args) -> None:
     rows = training_rows(train, args)
     lor, year = train["actual_sev"][rows] > 0, sv.years(train["end_ts"])[rows]
     A, B = sv.window_features(train)[rows], sv.window_features(data)
-    for name in args.models:
+    for name in (m + variant(args) for m in args.models):
         H, T = load_states(name, "train", train["end_ts"][rows]), load_states(name, args.split, data["end_ts"])
         for label, join in {"hidden states": False, "hidden states + numbers": True}.items():
             # One classifier per depth and penalty; 2021 decides, then it is fitted on 2015-2021.
@@ -267,6 +301,128 @@ def probe(args) -> None:
             scores = model.decision_function(np.hstack([T[:, i], B]) if join else T[:, i])
             save_scores(f"{name} {label}", args.split, scores, data,
                         {"depth": depth, "C": C, "ap_2021": table[depth, C]})
+
+
+# --------------------------------------------------------------------------- check 1: labels for the likelihood
+
+
+def cell_numbers(value_mask: np.ndarray, col_ids: np.ndarray, n_features: int, steps: int) -> np.ndarray:
+    """The cell (feature * steps + step) of every value token, -1 for other tokens.
+
+    The text lists the hour step by step, so the k-th run of tokens of a feature is step k. The
+    window fields (hour to battery, column -1) get one cell each after the features.
+    """
+    cells, seen = np.full(len(value_mask), -1), {}
+    previous = None
+    for i, (is_value, column) in enumerate(zip(value_mask, col_ids)):
+        key = int(column) if is_value else None
+        if key is not None:
+            if key != previous:
+                seen[key] = seen.get(key, -1) + 1
+            cells[i] = key * steps + seen[key] if key >= 0 else n_features * steps + seen[key]
+        previous = key
+    return cells
+
+
+def score_cells(name: str, split: str, data, rows: np.ndarray, args) -> np.ndarray:
+    """Negative log-likelihood of every number in every hour: (hours, features * steps + window fields)."""
+    import torch
+    from tqdm import tqdm
+
+    rows = rows if args.limit is None else rows[: args.limit]
+    folder = OUT / "likelihood" / name
+    folder.mkdir(parents=True, exist_ok=True)
+    path = folder / (f"{split}.npz" if args.limit is None else f"{split}_first{args.limit}.npz")
+    _, steps, n_features = data["X"].shape
+    width = n_features * steps + data["Wf"].shape[1]
+    cells = np.full((len(rows), width), np.nan)
+    if path.is_file():
+        with np.load(path) as z:
+            if not np.array_equal(z["end_ts"], data["end_ts"][rows]):
+                raise SystemExit(f"{path} was made with another sample; delete it")
+            cells = z["cells"]
+    todo = np.flatnonzero(np.isnan(cells).any(axis=1))
+    if not len(todo):
+        print(f"{name} likelihood {split}: done -> {path}")
+        return cells
+
+    cfg, model, body, _, tokenizer, serializer = load_backbone(name)
+    device, head = next(model.parameters()).device, model.get_output_embeddings()
+    perm = serializer.random_permutation(np.random.default_rng(cfg.seed))  # the order scoring uses
+
+    def save():
+        np.savez(path, cells=cells, end_ts=data["end_ts"][rows])
+
+    bar = tqdm(total=len(todo), desc=f"{name} likelihood {split}", unit="win")
+    for count, start in enumerate(range(0, len(todo), args.batch), 1):
+        some = todo[start : start + args.batch]
+        seqs = [serializer.to_tokens(data["X"][rows[i]], data["Wf"][rows[i]], perm, tokenizer) for i in some]
+        ids, attention, value = to_batch(seqs, tokenizer, device)
+        at = np.full(tuple(ids.shape), -1)
+        for r, s in enumerate(seqs):
+            at[r, : len(s["input_ids"])] = cell_numbers(np.array(s["value_mask"]), np.array(s["col_ids"]),
+                                                        n_features, steps)
+        if at.max() != width - 1 or (at >= 0).sum() != int(value.sum()):
+            raise SystemExit("the text does not have one value per feature and step")
+        with torch.no_grad():
+            hidden = body(input_ids=ids, attention_mask=attention)[0]
+            asked = value[:, 1:]  # token p + 1 is predicted at p
+            states, labels = hidden[:, :-1][asked.to(hidden.device)], ids[:, 1:][asked]
+            nll = torch.cat([torch.nn.functional.cross_entropy(head(h).float(), y, reduction="none")
+                             for h, y in zip(states.split(2048), labels.split(2048))]).double().cpu().numpy()
+        place = at[:, 1:][asked.cpu().numpy()]
+        hour = np.nonzero(asked.cpu().numpy())[0]
+        total = np.zeros((len(some), width))
+        np.add.at(total, (hour, place), nll)
+        if not np.isfinite(total).all():
+            raise SystemExit(f"{name}: some likelihoods are not finite")
+        cells[some] = total
+        bar.update(len(some))
+        if count % 64 == 0:
+            save()
+    bar.close()
+    save()
+    return cells
+
+
+def likelihood(args) -> None:
+    train, data = load("train"), load(args.split)
+    rows = training_rows(train, args)
+    lor, year = train["actual_sev"][rows] > 0, sv.years(train["end_ts"])[rows]
+    _, steps, n_features = train["X"].shape
+    clock_train, clock = sv.clock_features(train)[rows], sv.clock_features(data)
+    if args.limit is None:
+        best, table = sv.choose({C: (lambda C=C: sv.logistic(C), clock_train) for C in PENALTIES}, lor, year)
+        save_scores("hour, weekday and month only", args.split,
+                    sv.logistic(best).fit(clock_train, lor).decision_function(clock), data,
+                    {"C": best, "ap_2021": table[best]})
+    for name in args.models:
+        H = score_cells(name, "train", train, rows, args)
+        free_gpu()
+        T = score_cells(name, args.split, data, np.arange(len(data["X"])), args)
+        free_gpu()
+        released = pd.Series(hs.released(name)["scores"], hs.released(name)["end_ts"])
+        released = released.reindex(data["end_ts"][: len(T)]).to_numpy()
+        print(f"{name}: total against the released score: mean difference {np.abs(T.sum(1) - released).mean():.2f} "
+              f"of {released.mean():.1f}, rank correlation "
+              f"{pd.Series(T.sum(1)).corr(pd.Series(released), method='spearman'):.4f}", flush=True)
+        if args.limit is not None:
+            continue
+        by_feature = lambda x: np.hstack([x[:, : n_features * steps].reshape(len(x), n_features, steps).sum(2),  # noqa: E731
+                                          x[:, n_features * steps :]])
+        inputs = {
+            "likelihood by feature": (by_feature(H), by_feature(T)),
+            "likelihood by step": (H, T),
+            "likelihood by step + clock": (np.hstack([H, clock_train]), np.hstack([T, clock])),
+        }
+        for label, (A, B) in inputs.items():
+            # Surprise has a long tail, so its square root is offered to 2021 as well.
+            shape = {"as is": lambda x: x, "square root": lambda x: np.sign(x) * np.sqrt(np.abs(x))}
+            (form, C), table = sv.choose({(f, C): (lambda C=C: sv.logistic(C), g(A)) for f, g in shape.items()
+                                          for C in PENALTIES}, lor, year)
+            scores = sv.logistic(C).fit(shape[form](A), lor).decision_function(shape[form](B))
+            save_scores(f"{name} {label}", args.split, scores, data,
+                        {"input": form, "C": C, "ap_2021": table[form, C]})
 
 
 # --------------------------------------------------------------------------- fine-tuning with labels
@@ -414,11 +570,34 @@ def report(args) -> None:
     print(table.to_string(index=False, float_format="%.3f"))
     print(f"wrote {path}")
 
+    # The two checks: hidden states against the same classifier on something else.
+    checks = []
+    for name in sorted(k.removesuffix(" hidden states") for k in scores if k.endswith(" hidden states")
+                       and " random weights" not in k and " not fine-tuned" not in k):
+        others = [f"{name} likelihood by feature", f"{name} likelihood by step", f"{name} likelihood by step + clock",
+                  f"{name} not fine-tuned hidden states",
+                  *[k for k in scores if k.startswith(f"{name} random weights") and k.endswith(" hidden states")],
+                  "hour, weekday and month only", "numbers logistic"]
+        ours = scores[f"{name} hidden states"]
+        for other in (k for k in others if k in scores):
+            point, low, high = sv.recall_difference(sv.top_flagger(ours, forecast),
+                                                    sv.top_flagger(scores[other], forecast), lor, data["end_ts"])
+            checks.append({"hidden_states_of": name, "against": other.removeprefix(f"{name} "),
+                           "hits": int((bl.flag_top(ours, n) & lor).sum()),
+                           "hits_other": int((bl.flag_top(scores[other], n) & lor).sum()),
+                           "recall_difference": point, "low": low, "high": high})
+    if checks:
+        checks = pd.DataFrame(checks)
+        checks.to_csv(OUT / f"checks_{args.split}.csv", index=False, float_format="%.6f", lineterminator="\n")
+        print("\nhidden states against the same classifier on something else")
+        print(checks.to_string(index=False, float_format="%.3f"))
+
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = parser.add_subparsers(dest="command", required=True)
-    commands = {"simple": simple, "extract": extract, "probe": probe, "finetune": finetune, "report": report}
+    commands = {"simple": simple, "extract": extract, "probe": probe, "likelihood": likelihood,
+                "finetune": finetune, "report": report}
     for name in commands:
         p = sub.add_parser(name)
         p.add_argument("--split", choices=list(PERIODS), default="val")
@@ -427,11 +606,15 @@ def main() -> None:
             p.add_argument("--seed", type=int, default=3407)
         if name == "simple":
             p.add_argument("--jobs", type=int, default=-1)
-        if name in ("extract", "probe", "finetune"):
+        if name in ("extract", "probe", "likelihood", "finetune"):
             p.add_argument("--models", nargs="+", default=["SmolLM2-360M"], metavar="NAME")
-        if name in ("extract", "finetune"):
+        if name in ("extract", "likelihood", "finetune"):
             p.add_argument("--batch", type=int, default=8)
             p.add_argument("--limit", type=int, help="Only the first hours, as a check.")
+        if name in ("extract", "probe"):
+            p.add_argument("--weights", choices=["released", "base", "random"], default="released",
+                           help="base: before our fine-tuning. random: never trained.")
+            p.add_argument("--init-seed", type=int, default=0, help="Seed of the random weights.")
         if name == "finetune":
             p.add_argument("--micro", type=int, default=2, help="Hours in memory at once; the batch is split.")
             p.add_argument("--steps", type=int, default=300)
